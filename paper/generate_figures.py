@@ -274,8 +274,43 @@ def draw_ablation():
     plt.close()
 
 
+def draw_confusion_matrices():
+    fig, axes = plt.subplots(1, 4, figsize=(13, 3.2))
+    fig.suptitle('Confusion Matrices — PipeGuard Across Primary Evaluations',
+                 fontsize=12, fontweight='bold', y=1.08)
+
+    panels = [
+        ('SMD\n(28 machines, aggregate)', [[19426, 10018], [212112, 466864]]),
+        ('Credit Card\n(5% fraud)',        [[663, 87], [1170, 13080]]),
+        ('Credit Card\n(~10%, dataset-capped)', [[1372, 104], [2024, 11500]]),
+        ('Streaming NYC Taxi\n(PipeGuard)', [[11, 0], [0, 29]]),
+    ]
+
+    for ax, (title, matrix) in zip(axes, panels):
+        m = np.array(matrix)
+        im = ax.imshow(m, cmap='Blues', vmin=0, vmax=m.max())
+        labels = [['TP', 'FN'], ['FP', 'TN']]
+        for i in range(2):
+            for j in range(2):
+                val = m[i, j]
+                color = 'white' if val > m.max()*0.5 else 'black'
+                ax.text(j, i, f'{labels[i][j]}\n{val:,}',
+                        ha='center', va='center', fontsize=9,
+                        color=color, fontweight='bold')
+        ax.set_xticks([0,1]); ax.set_yticks([0,1])
+        ax.set_xticklabels(['Predicted\nAnomaly', 'Predicted\nClean'], fontsize=7.5)
+        ax.set_yticklabels(['Actual\nAnomaly', 'Actual\nClean'], fontsize=7.5)
+        ax.set_title(title, fontsize=9)
+
+    plt.tight_layout(pad=1.0)
+    plt.savefig('paper/figures/F5_confusion_matrices.png', dpi=200, bbox_inches='tight')
+    print("F5 saved")
+    plt.close()
+
+
 if __name__ == '__main__':
     draw_architecture()
     draw_results()
     draw_ablation()
-    print("\nAll 3 figures regenerated.")
+    draw_confusion_matrices()
+    print("\nAll 4 figures regenerated.")
