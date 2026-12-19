@@ -1,0 +1,2596 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PipeGuard — ETL Observability & Anomaly Quarantine Simulation</title>
+  
+  <!-- Anthropic Editorial Typography & Monospace Pairing -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+  <style>
+    /* ==========================================================================
+       DESIGN SYSTEM TOKENS (Anthropic Serif Editorial + Enterprise UI)
+       ========================================================================== */
+    :root {
+      /* Typography */
+      --font-serif: 'Newsreader', 'Iowan Old Style', 'Charter', 'Cambria', Georgia, serif;
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --font-mono: 'JetBrains Mono', 'SF Mono', Consolas, monospace;
+
+      /* Surfaces - Light (Shopeers / Donezo style) */
+      --bg-app: #F8FAFC;
+      --bg-sidebar: #FFFFFF;
+      --bg-card: #FFFFFF;
+      --bg-card-alt: #F1F5F9;
+      --bg-hover: #F1F5F9;
+      --border-subtle: #E2E8F0;
+      --border-strong: #CBD5E1;
+      
+      /* Typography Colors */
+      --text-main: #0F172A;
+      --text-muted: #64748B;
+      --text-subtle: #94A3B8;
+      
+      /* Brand Accents */
+      --brand-emerald: #0F4A36;
+      --brand-emerald-light: #E8F5E9;
+      --brand-emerald-vibrant: #10B981;
+      --brand-blue: #2563EB;
+      --brand-blue-light: #EFF6FF;
+      --brand-purple: #6366F1;
+      --brand-purple-light: #EEF2FF;
+      
+      /* Semantic Status */
+      --color-success: #059669;
+      --color-success-bg: #ECFDF5;
+      --color-warning: #D97706;
+      --color-warning-bg: #FFFBEB;
+      --color-danger: #DC2626;
+      --color-danger-bg: #FEF2F2;
+      
+      /* Radii & Shadows */
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --radius-lg: 18px;
+      --radius-full: 9999px;
+      --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.04);
+      --shadow-card: 0 4px 20px -2px rgba(15, 23, 42, 0.05), 0 1px 3px 0 rgba(15, 23, 42, 0.03);
+      --shadow-elevated: 0 12px 32px -4px rgba(15, 23, 42, 0.08);
+      --transition-base: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    [data-theme="dark"] {
+      /* Surfaces - Dark (Stakent style) */
+      --bg-app: #0B0F19;
+      --bg-sidebar: #111827;
+      --bg-card: #141C2E;
+      --bg-card-alt: #1E293B;
+      --bg-hover: #1E293B;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      
+      /* Typography */
+      --text-main: #F8FAFC;
+      --text-muted: #94A3B8;
+      --text-subtle: #64748B;
+      
+      /* Brand Accents */
+      --brand-emerald: #10B981;
+      --brand-emerald-light: rgba(16, 185, 129, 0.15);
+      --brand-emerald-vibrant: #34D399;
+      --brand-blue: #3B82F6;
+      --brand-blue-light: rgba(59, 130, 246, 0.15);
+      --brand-purple: #818CF8;
+      --brand-purple-light: rgba(129, 140, 248, 0.15);
+      
+      --color-success: #10B981;
+      --color-success-bg: rgba(16, 185, 129, 0.15);
+      --color-warning: #F59E0B;
+      --color-warning-bg: rgba(245, 158, 11, 0.15);
+      --color-danger: #EF4444;
+      --color-danger-bg: rgba(239, 68, 68, 0.15);
+      
+      --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
+      --shadow-elevated: 0 12px 32px -4px rgba(0, 0, 0, 0.6);
+    }
+
+    /* Reset & Base */
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      background-color: var(--bg-app);
+      color: var(--text-main);
+      display: flex;
+      min-height: 100vh;
+      overflow-x: hidden;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    /* ==========================================================================
+       SIDEBAR (Donezo / Shopeers Clean Layout)
+       ========================================================================== */
+    .sidebar {
+      width: 270px;
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border-subtle);
+      display: flex;
+      flex-direction: column;
+      padding: 24px 18px;
+      position: fixed;
+      top: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 50;
+      transition: var(--transition-base);
+    }
+
+    .brand-container {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 0 8px 24px 8px;
+      border-bottom: 1px solid var(--border-subtle);
+      margin-bottom: 24px;
+    }
+
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      background: linear-gradient(135deg, var(--brand-emerald), #059669);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: white;
+      font-weight: 800;
+      font-size: 20px;
+      font-family: var(--font-serif);
+      box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    }
+
+    .brand-title {
+      font-family: var(--font-serif);
+      font-size: 21px;
+      font-weight: 700;
+      letter-spacing: -0.3px;
+      color: var(--text-main);
+      line-height: 1.1;
+    }
+
+    .brand-sub {
+      font-size: 11px;
+      color: var(--text-muted);
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      margin-top: 3px;
+      font-family: var(--font-mono);
+    }
+
+    .nav-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-subtle);
+      margin: 16px 10px 8px 10px;
+    }
+
+    .nav-btn {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      transition: var(--transition-base);
+      margin-bottom: 4px;
+    }
+
+    .nav-btn:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .nav-btn.active {
+      background-color: var(--brand-emerald);
+      color: #FFFFFF;
+      box-shadow: 0 4px 14px rgba(15, 74, 54, 0.25);
+    }
+
+    [data-theme="dark"] .nav-btn.active {
+      background-color: var(--brand-emerald-vibrant);
+      color: #0F172A;
+      box-shadow: 0 4px 14px rgba(52, 211, 153, 0.3);
+    }
+
+    .nav-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .sidebar-dataset-chip {
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--text-muted);
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: var(--transition-base);
+    }
+
+    .sidebar-dataset-chip:hover {
+      background-color: var(--bg-hover);
+      color: var(--text-main);
+    }
+
+    .sidebar-dataset-chip.active {
+      background-color: var(--brand-blue-light);
+      color: var(--brand-blue);
+      font-weight: 700;
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 18px;
+      border-top: 1px solid var(--border-subtle);
+    }
+
+    .conf-badge {
+      background: linear-gradient(135deg, rgba(37, 99, 235, 0.08), rgba(99, 102, 241, 0.08));
+      border: 1px solid rgba(99, 102, 241, 0.2);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 14px;
+    }
+
+    .conf-badge-title {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--brand-blue);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      margin-bottom: 4px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .conf-badge-desc {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.4;
+    }
+
+    .user-profile {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 6px;
+    }
+
+    .avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      background: #E2E8F0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--text-main);
+    }
+
+    .user-info-name {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .user-info-role {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    /* ==========================================================================
+       MAIN CONTENT CONTAINER
+       ========================================================================== */
+    .main-wrapper {
+      margin-left: 270px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    /* Top Navigation Bar */
+    .top-header {
+      height: 72px;
+      background-color: var(--bg-sidebar);
+      border-bottom: 1px solid var(--border-subtle);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 32px;
+      position: sticky;
+      top: 0;
+      z-index: 40;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .page-heading {
+      font-family: var(--font-serif);
+      font-size: 26px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.4px;
+    }
+
+    .badge-status {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: var(--radius-full);
+      font-size: 12px;
+      font-weight: 600;
+      background-color: var(--color-success-bg);
+      color: var(--color-success);
+    }
+
+    .badge-status-dot {
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background-color: var(--color-success);
+      animation: pulse 2s infinite;
+    }
+
+    @keyframes pulse {
+      0% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+      100% { opacity: 1; transform: scale(1); }
+    }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .theme-toggle-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: var(--transition-base);
+    }
+
+    .theme-toggle-btn:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .export-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 9px 16px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--brand-emerald);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-base);
+      box-shadow: 0 2px 8px rgba(15, 74, 54, 0.2);
+    }
+
+    [data-theme="dark"] .export-btn {
+      background-color: var(--brand-emerald-vibrant);
+      color: #0F172A;
+    }
+
+    .export-btn:hover {
+      opacity: 0.92;
+      transform: translateY(-1px);
+    }
+
+    .export-btn:active {
+      transform: translateY(1px);
+    }
+
+    /* Content Area */
+    .content-area {
+      padding: 28px 32px 60px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+    }
+
+    /* Tabs */
+    .tab-content {
+      display: none;
+    }
+
+    .tab-content.active {
+      display: block;
+    }
+
+    /* ==========================================================================
+       TAB 1: RESEARCH DASHBOARD (Cards, Recharts-style SVG, Metrics)
+       ========================================================================== */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 20px;
+    }
+
+    .kpi-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 22px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+      overflow: hidden;
+      transition: var(--transition-base);
+    }
+
+    .kpi-card:hover {
+      border-color: var(--border-strong);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow-elevated);
+    }
+
+    .kpi-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    .kpi-title {
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-family: var(--font-mono);
+    }
+
+    .kpi-icon-pill {
+      width: 34px;
+      height: 34px;
+      border-radius: var(--radius-md);
+      background-color: var(--bg-card-alt);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+    }
+
+    .kpi-value {
+      font-family: var(--font-mono);
+      font-size: 30px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 6px;
+      letter-spacing: -1px;
+    }
+
+    .kpi-footer {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+
+    .trend-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 7px;
+      border-radius: var(--radius-full);
+      font-weight: 700;
+      font-size: 11px;
+      font-family: var(--font-mono);
+    }
+
+    .trend-pill.positive {
+      background-color: var(--color-success-bg);
+      color: var(--color-success);
+    }
+
+    .trend-pill.neutral {
+      background-color: var(--brand-blue-light);
+      color: var(--brand-blue);
+    }
+
+    /* Charts Row */
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 2fr 1fr;
+      gap: 20px;
+    }
+
+    .chart-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .chart-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: 20px;
+    }
+
+    .chart-title {
+      font-family: var(--font-serif);
+      font-size: 20px;
+      font-weight: 700;
+      color: var(--text-main);
+      letter-spacing: -0.2px;
+    }
+
+    .chart-subtitle {
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .chart-legend {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 12px;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .legend-color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 3px;
+    }
+
+    /* Gauge Card styling */
+    .gauge-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px 0;
+      position: relative;
+    }
+
+    .gauge-needle {
+      transition: transform 1s cubic-bezier(0.16, 1, 0.3, 1);
+      transform-origin: 100px 110px;
+    }
+
+    .gauge-score-readout {
+      text-align: center;
+      margin-top: -10px;
+    }
+
+    .gauge-score-val {
+      font-family: var(--font-mono);
+      font-size: 28px;
+      font-weight: 800;
+      color: var(--text-main);
+    }
+
+    .gauge-tier-label {
+      font-size: 12px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--color-warning);
+    }
+
+    .tier-breakdown-list {
+      margin-top: 18px;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .tier-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-card-alt);
+      font-size: 12px;
+    }
+
+    .tier-pill {
+      font-weight: 700;
+      padding: 2px 8px;
+      border-radius: var(--radius-full);
+      font-size: 10px;
+      text-transform: uppercase;
+    }
+
+    /* Tables */
+    .table-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .custom-table {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 14px;
+      font-size: 13px;
+    }
+
+    .custom-table th {
+      text-align: left;
+      padding: 12px 14px;
+      background-color: var(--bg-card-alt);
+      color: var(--text-muted);
+      font-weight: 600;
+      border-bottom: 1px solid var(--border-subtle);
+      font-size: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-family: var(--font-mono);
+    }
+
+    .custom-table td {
+      padding: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+      color: var(--text-main);
+    }
+
+    .custom-table tr:hover td {
+      background-color: var(--bg-hover);
+    }
+
+    /* ==========================================================================
+       TAB 2: INTERACTIVE PIPELINE & STREAMING SIMULATION
+       ========================================================================== */
+    .sim-control-deck {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .control-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr auto;
+      gap: 20px;
+      align-items: flex-end;
+    }
+
+    .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-family: var(--font-mono);
+    }
+
+    .select-pill-group {
+      display: flex;
+      background-color: var(--bg-card-alt);
+      padding: 4px;
+      border-radius: var(--radius-md);
+      gap: 4px;
+    }
+
+    .select-pill-btn {
+      flex: 1;
+      padding: 8px 12px;
+      border-radius: var(--radius-sm);
+      border: none;
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-base);
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .select-pill-btn.active {
+      background-color: var(--bg-card);
+      color: var(--text-main);
+      box-shadow: var(--shadow-sm);
+    }
+
+    .select-pill-btn.framework-btn.active.pipeguard {
+      background-color: var(--brand-emerald);
+      color: #FFFFFF;
+    }
+
+    [data-theme="dark"] .select-pill-btn.framework-btn.active.pipeguard {
+      background-color: var(--brand-emerald-vibrant);
+      color: #0F172A;
+    }
+
+    .select-pill-btn.framework-btn.active.ge {
+      background-color: var(--brand-blue);
+      color: #FFFFFF;
+    }
+
+    .btn-run-pipeline {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 12px 22px;
+      border-radius: var(--radius-md);
+      border: none;
+      background: linear-gradient(135deg, var(--brand-emerald), #059669);
+      color: white;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: var(--transition-base);
+      box-shadow: 0 4px 14px rgba(16, 185, 129, 0.3);
+      white-space: nowrap;
+    }
+
+    .btn-run-pipeline:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.4);
+    }
+
+    .btn-run-pipeline:active {
+      transform: translateY(1px);
+    }
+
+    /* Live DAG Flow Visualizer (Directly replicating user screenshot 5) */
+    .dag-visualizer {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 28px;
+      box-shadow: var(--shadow-card);
+      position: relative;
+    }
+
+    .dag-flow-container {
+      display: grid;
+      grid-template-columns: 1fr 36px 1.25fr 36px 1.4fr 36px 1fr;
+      align-items: stretch;
+      gap: 0;
+      margin: 28px 0;
+      position: relative;
+    }
+
+    .dag-node {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 18px;
+      transition: var(--transition-base);
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      box-shadow: var(--shadow-sm);
+    }
+
+    [data-theme="dark"] .dag-node {
+      background-color: #121A2B;
+      border-color: rgba(255, 255, 255, 0.08);
+    }
+
+    .dag-node.active-stage {
+      border-color: var(--brand-emerald-vibrant);
+      box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.2), 0 8px 24px rgba(0,0,0,0.1);
+      transform: translateY(-3px);
+    }
+
+    .dag-node.passed {
+      border-color: rgba(16, 185, 129, 0.6);
+    }
+
+    .dag-node.quarantined {
+      border-color: rgba(220, 38, 38, 0.8);
+      box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.15);
+    }
+
+    .dag-node.leaked {
+      border-color: #EF4444;
+      box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.25);
+    }
+
+    .dag-node-header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .dag-node-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: var(--radius-sm);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 15px;
+      background-color: var(--bg-card-alt);
+    }
+
+    .dag-node-title {
+      font-family: var(--font-serif);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--text-main);
+      line-height: 1.2;
+    }
+
+    /* Sub-metric rows inside DAG nodes (Screenshot 5 exact style) */
+    .metric-subrow {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 12px;
+      padding: 4px 0;
+      color: var(--text-muted);
+    }
+
+    .metric-subval {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      font-size: 11.5px;
+    }
+
+    .metric-subval.pass {
+      color: var(--color-success);
+    }
+
+    .metric-subval.violation {
+      color: var(--color-danger);
+    }
+
+    .metric-subval.stable {
+      color: var(--color-success);
+    }
+
+    .metric-subval.amber {
+      color: var(--color-warning);
+    }
+
+    /* Animated Progress bar in cards */
+    .score-meter {
+      height: 6px;
+      width: 100%;
+      background-color: var(--bg-card-alt);
+      border-radius: var(--radius-full);
+      overflow: hidden;
+      margin: 4px 0 8px 0;
+    }
+
+    .score-meter-fill {
+      height: 100%;
+      border-radius: var(--radius-full);
+      width: 0%;
+      transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    .dag-arrow-col {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+    }
+
+    .dag-arrow-line {
+      width: 100%;
+      height: 2px;
+      background-color: var(--border-subtle);
+      position: relative;
+    }
+
+    .dag-arrow-particle {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background-color: var(--brand-emerald-vibrant);
+      top: -3px;
+      left: 0;
+      opacity: 0;
+    }
+
+    .dag-arrow-col.flowing .dag-arrow-line {
+      background-color: var(--brand-emerald-vibrant);
+    }
+
+    .dag-arrow-col.flowing .dag-arrow-particle {
+      opacity: 1;
+      animation: packetFlow 1.0s infinite ease-in-out;
+    }
+
+    @keyframes packetFlow {
+      0% { left: 0%; opacity: 0; }
+      20% { opacity: 1; }
+      80% { opacity: 1; }
+      100% { left: 100%; opacity: 0; }
+    }
+
+    /* Glowing destination orb */
+    .dest-orb {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      margin: 12px auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      transition: var(--transition-base);
+    }
+
+    .dest-orb.clean {
+      background: radial-gradient(circle at 35% 35%, #34D399, #059669);
+      box-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+      color: white;
+    }
+
+    .dest-orb.review {
+      background: radial-gradient(circle at 35% 35%, #FBBF24, #D97706);
+      box-shadow: 0 0 20px rgba(217, 119, 6, 0.4);
+      color: white;
+    }
+
+    .dest-orb.quarantine {
+      background: radial-gradient(circle at 35% 35%, #F87171, #DC2626);
+      box-shadow: 0 0 24px rgba(220, 38, 38, 0.5);
+      color: white;
+      animation: pulse 1.5s infinite;
+    }
+
+    .dest-orb.leak {
+      background: radial-gradient(circle at 35% 35%, #F43F5E, #9F1239);
+      box-shadow: 0 0 24px rgba(244, 63, 94, 0.6);
+      color: white;
+      animation: pulse 1s infinite;
+    }
+
+    /* Execution Result Card */
+    .execution-result-card {
+      border-radius: var(--radius-md);
+      padding: 18px 22px;
+      margin-top: 24px;
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+      transition: var(--transition-base);
+    }
+
+    .result-icon-large {
+      width: 40px;
+      height: 40px;
+      border-radius: var(--radius-md);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      flex-shrink: 0;
+    }
+
+    .result-content {
+      flex: 1;
+    }
+
+    .result-headline {
+      font-family: var(--font-serif);
+      font-size: 17px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-bottom: 4px;
+    }
+
+    .result-details {
+      font-size: 13px;
+      color: var(--text-muted);
+      line-height: 1.5;
+    }
+
+    /* ==========================================================================
+       STREAMING HUD & PROGRESSIVE CANVAS (Replicating user screenshot 4)
+       ========================================================================== */
+    .streaming-card {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 24px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .streaming-top-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border-subtle);
+    }
+
+    .stream-meta-line {
+      font-size: 12px;
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .stream-meta-val {
+      color: var(--brand-blue);
+      font-weight: 700;
+    }
+
+    .streaming-control-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .btn-stream-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 16px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background-color: var(--bg-card-alt);
+      color: var(--text-main);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: var(--transition-base);
+    }
+
+    .btn-stream-action:hover {
+      background-color: var(--bg-hover);
+    }
+
+    .btn-stream-action.primary {
+      background-color: #06B6D4;
+      color: #0F172A;
+      border-color: #06B6D4;
+      font-weight: 700;
+      box-shadow: 0 2px 10px rgba(6, 182, 212, 0.3);
+    }
+
+    .btn-stream-action.primary:hover {
+      background-color: #0891B2;
+      color: #FFFFFF;
+    }
+
+    .rate-selector {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-left: 12px;
+    }
+
+    .rate-pill {
+      padding: 4px 10px;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--border-subtle);
+      background: transparent;
+      color: var(--text-muted);
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      font-family: var(--font-mono);
+    }
+
+    .rate-pill.active {
+      background-color: var(--brand-blue-light);
+      border-color: var(--brand-blue);
+      color: var(--brand-blue);
+      font-weight: 700;
+    }
+
+    /* Live Telemetry HUD Bar */
+    .stream-hud-grid {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+
+    .hud-stat-box {
+      background-color: var(--bg-card-alt);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-sm);
+      padding: 10px 14px;
+    }
+
+    .hud-stat-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text-subtle);
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      font-family: var(--font-mono);
+    }
+
+    .hud-stat-val {
+      font-family: var(--font-mono);
+      font-size: 16px;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 2px;
+    }
+
+    /* Responsive Canvas / SVG Container */
+    .stream-chart-viewport {
+      height: 240px;
+      width: 100%;
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      position: relative;
+      overflow: visible;
+    }
+
+    [data-theme="dark"] .stream-chart-viewport {
+      background-color: #0E1524;
+    }
+
+    .stream-legend-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-top: 14px;
+      font-size: 12px;
+      color: var(--text-muted);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ========================================================================
+       SIDEBAR NAVIGATION
+       ======================================================================== -->
+  <aside class="sidebar">
+    <div class="brand-container">
+      <div class="brand-logo">P</div>
+      <div>
+        <div class="brand-title">PipeGuard</div>
+        <div class="brand-sub">ETL Observability</div>
+      </div>
+    </div>
+
+    <div class="nav-label">Navigation</div>
+    <button class="nav-btn active" id="btn-tab-dashboard" onclick="switchTab('dashboard')">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"></path></svg>
+      <span>Research Dashboard</span>
+    </button>
+    <button class="nav-btn" id="btn-tab-simulation" onclick="switchTab('simulation')">
+      <svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+      <span>Pipeline Simulation</span>
+    </button>
+
+    <div class="nav-label">Active Datasets</div>
+    <div class="sidebar-dataset-chip active" id="side-ds-cc" onclick="selectDataset('credit_card')">
+      <span>💳 Credit Card Fraud</span>
+      <span style="font-family: var(--font-mono); font-size: 11px;">284K rows</span>
+    </div>
+    <div class="sidebar-dataset-chip" id="side-ds-nyc" onclick="selectDataset('nyc_taxi')">
+      <span>🚕 NYC Yellow Taxi</span>
+      <span style="font-family: var(--font-mono); font-size: 11px;">3.06M rows</span>
+    </div>
+    <div class="sidebar-dataset-chip" id="side-ds-smd" onclick="selectDataset('smd')">
+      <span>🖥️ Server Machine (SMD)</span>
+      <span style="font-family: var(--font-mono); font-size: 11px;">708K rows</span>
+    </div>
+    <div class="sidebar-dataset-chip" id="side-ds-census" onclick="selectDataset('uci_census')">
+      <span>👥 UCI Adult Census</span>
+      <span style="font-family: var(--font-mono); font-size: 11px;">32K rows</span>
+    </div>
+
+    <div class="sidebar-footer">
+      <div class="conf-badge">
+        <div class="conf-badge-title">
+          <span>🏆</span> ADCIS-2026 Accepted
+        </div>
+        <div class="conf-badge-desc">
+          Presented at 3rd Int. Conf. on Advances in Data-Driven Computing &amp; Intelligent Systems.
+        </div>
+      </div>
+
+      <div class="user-profile">
+        <div class="avatar">RS</div>
+        <div>
+          <div class="user-info-name">Renold Stephen R</div>
+          <div class="user-info-role">[student ID] · M.Tech CSE</div>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <!-- ========================================================================
+       MAIN WRAPPER
+       ======================================================================== -->
+  <div class="main-wrapper">
+    <!-- Top Header -->
+    <header class="top-header">
+      <div class="header-left">
+        <h1 class="page-heading" id="page-heading">Executive Research Dashboard</h1>
+        <div class="badge-status">
+          <div class="badge-status-dot"></div>
+          <span style="font-family: var(--font-mono); font-size: 11px; font-weight: 700;">AIRFLOW OPERATOR ENGINE ONLINE</span>
+        </div>
+      </div>
+
+      <div class="header-right">
+        <!-- Theme Toggle -->
+        <button class="theme-toggle-btn" onclick="toggleTheme()" title="Toggle Dark/Light Mode">
+          <svg id="theme-icon" width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+        </button>
+        <!-- Working Launch Simulator Button -->
+        <button class="export-btn" id="top-launch-sim-btn" onclick="launchSimulatorAction()">
+          <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
+          <span>Launch Simulator</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="content-area">
+
+      <!-- ====================================================================
+           TAB 1: RESEARCH DASHBOARD
+           ==================================================================== -->
+      <div id="tab-dashboard" class="tab-content active">
+        <!-- 4 KPI Hero Cards -->
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Total Evaluated Records</span>
+              <div class="kpi-icon-pill">📊</div>
+            </div>
+            <div class="kpi-value">4,082,533</div>
+            <div class="kpi-footer">
+              <span class="trend-pill positive">4 Benchmarks</span>
+              <span>Across 60 ablation runs</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Batch Detection Recall</span>
+              <div class="kpi-icon-pill">🎯</div>
+            </div>
+            <div class="kpi-value">100.0%</div>
+            <div class="kpi-footer">
+              <span class="trend-pill positive">DR = 1.00</span>
+              <span>Zero false alarms (FPR = 0.00)</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">Streaming MTTD (ADWIN)</span>
+              <div class="kpi-icon-pill">⏱️</div>
+            </div>
+            <div class="kpi-value">1.0 Batch</div>
+            <div class="kpi-footer">
+              <span class="trend-pill positive">&lt; 15ms</span>
+              <span>Fastest drift shock reaction</span>
+            </div>
+          </div>
+
+          <div class="kpi-card">
+            <div class="kpi-header">
+              <span class="kpi-title">In-DAG Latency Overhead</span>
+              <div class="kpi-icon-pill">⚡</div>
+            </div>
+            <div class="kpi-value">0.32s</div>
+            <div class="kpi-footer">
+              <span class="trend-pill neutral">&lt; 0.05%</span>
+              <span>of Airflow DAG interval</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Charts Grid Row (Figure 2 exact values with extra headroom to prevent clipping) -->
+        <div class="charts-grid" style="margin-top: 24px;">
+          <!-- Left: Comparative Bar Chart -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-header-left">
+                <div class="chart-title">Comparative Performance: PipeGuard vs. Great Expectations</div>
+                <div class="chart-subtitle">Direct empirical replication from paper Figure 2 across diverse anomaly regimes</div>
+              </div>
+              <div class="chart-legend">
+                <div class="legend-item">
+                  <div class="legend-color-dot" style="background-color: var(--brand-blue);"></div>
+                  <span>PipeGuard (Dual-Stage ML)</span>
+                </div>
+                <div class="legend-item">
+                  <div class="legend-color-dot" style="background-color: var(--color-danger);"></div>
+                  <span>Great Expectations (Rule-Based)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Custom High-Res Responsive SVG Chart with 45px Top Headroom -->
+            <div style="height: 290px; position: relative;">
+              <svg width="100%" height="100%" viewBox="0 0 650 280" preserveAspectRatio="none" style="overflow: visible;">
+                <!-- Grid Lines (Baseline at y=225, 1.00 line at y=45) -->
+                <line x1="50" y1="225" x2="630" y2="225" stroke="var(--border-subtle)" stroke-width="1"/>
+                <line x1="50" y1="180" x2="630" y2="180" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="4"/>
+                <line x1="50" y1="135" x2="630" y2="135" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="4"/>
+                <line x1="50" y1="90" x2="630" y2="90" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="4"/>
+                <line x1="50" y1="45" x2="630" y2="45" stroke="var(--border-subtle)" stroke-width="1" stroke-dasharray="4"/>
+
+                <!-- Y Axis Labels -->
+                <text x="35" y="229" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)" text-anchor="end">0.00</text>
+                <text x="35" y="184" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)" text-anchor="end">0.25</text>
+                <text x="35" y="139" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)" text-anchor="end">0.50</text>
+                <text x="35" y="94" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)" text-anchor="end">0.75</text>
+                <text x="35" y="49" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)" text-anchor="end">1.00</text>
+
+                <!-- Group 1: Credit Card 5% Fraud -->
+                <!-- PG: 0.884 -> h = 0.884 * 180 = 159.1 -> y = 225 - 159.1 = 65.9 -->
+                <rect x="90" y="66" width="34" height="159" rx="4" fill="var(--brand-blue)"/>
+                <text x="107" y="56" font-size="11" font-family="var(--font-mono)" font-weight="700" fill="var(--text-main)" text-anchor="middle">0.884</text>
+                <!-- GE: 0.000 (Failed) -->
+                <rect x="130" y="221" width="34" height="4" rx="2" fill="var(--color-danger)" opacity="0.6"/>
+                <text x="147" y="214" font-size="10" font-family="var(--font-mono)" font-weight="700" fill="var(--color-danger)" text-anchor="middle">0.000 (✕)</text>
+                <text x="127" y="248" font-size="11" font-weight="600" fill="var(--text-muted)" text-anchor="middle">Credit Card (5%)</text>
+
+                <!-- Group 2: Credit Card 10% Fraud -->
+                <!-- PG: 0.930 -> h = 0.930 * 180 = 167.4 -> y = 225 - 167.4 = 57.6 -->
+                <rect x="230" y="58" width="34" height="167" rx="4" fill="var(--brand-blue)"/>
+                <text x="247" y="48" font-size="11" font-family="var(--font-mono)" font-weight="700" fill="var(--text-main)" text-anchor="middle">0.930</text>
+                <!-- GE: 0.000 (Failed) -->
+                <rect x="270" y="221" width="34" height="4" rx="2" fill="var(--color-danger)" opacity="0.6"/>
+                <text x="287" y="214" font-size="10" font-family="var(--font-mono)" font-weight="700" fill="var(--color-danger)" text-anchor="middle">0.000 (✕)</text>
+                <text x="267" y="248" font-size="11" font-weight="600" fill="var(--text-muted)" text-anchor="middle">Credit Card (10%)</text>
+
+                <!-- Group 3: Streaming NYC Taxi -->
+                <!-- PG: 1.000 -> h = 180.0 -> y = 225 - 180 = 45. Text at y=33 (Crisp, fully visible with 33px margin) -->
+                <rect x="370" y="45" width="34" height="180" rx="4" fill="var(--brand-blue)"/>
+                <text x="387" y="33" font-size="11" font-family="var(--font-mono)" font-weight="700" fill="var(--text-main)" text-anchor="middle">1.000</text>
+                <!-- GE: 0.909 -> h = 0.909 * 180 = 163.6 -> y = 225 - 163.6 = 61.4 -->
+                <rect x="410" y="61" width="34" height="164" rx="4" fill="var(--color-danger)"/>
+                <text x="427" y="51" font-size="11" font-family="var(--font-mono)" font-weight="700" fill="var(--color-danger)" text-anchor="middle">0.909</text>
+                <text x="407" y="248" font-size="11" font-weight="600" fill="var(--text-muted)" text-anchor="middle">Streaming (NYC)</text>
+
+                <!-- Group 4: SMD (28 Machines) -->
+                <!-- PG: 0.664 -> h = 0.664 * 180 = 119.5 -> y = 225 - 119.5 = 105.5 -->
+                <rect x="510" y="105" width="34" height="120" rx="4" fill="var(--brand-blue)"/>
+                <text x="527" y="95" font-size="11" font-family="var(--font-mono)" font-weight="700" fill="var(--text-main)" text-anchor="middle">0.664</text>
+                <!-- GE: 0.536 -> h = 0.536 * 180 = 96.5 -> y = 225 - 96.5 = 128.5 -->
+                <rect x="550" y="129" width="34" height="96" rx="4" fill="var(--color-danger)"/>
+                <text x="567" y="119" font-size="11" font-family="var(--font-mono)" font-weight="700" fill="var(--color-danger)" text-anchor="middle">0.536</text>
+                <text x="547" y="248" font-size="11" font-weight="600" fill="var(--text-muted)" text-anchor="middle">SMD (28 Nodes)</text>
+              </svg>
+            </div>
+            
+            <div style="margin-top: 14px; padding: 12px 16px; border-radius: var(--radius-sm); background-color: var(--color-danger-bg); border: 1px solid rgba(220, 38, 38, 0.2); font-size: 12px; color: var(--color-danger); font-weight: 600; line-height: 1.4;">
+              ⚡ <strong>CRITICAL FINDING:</strong> Great Expectations failed completely (DR = 0.000) on Credit Card Fraud because PCA features stayed within univariate min/max bounds. PipeGuard's Isolation Forest and PSI detected the joint covariance collapse immediately.
+            </div>
+          </div>
+
+          <!-- Right: Radial DLQ Tier Routing Gauge -->
+          <div class="chart-card">
+            <div class="chart-header">
+              <div class="chart-header-left">
+                <div class="chart-title">DLQ Risk Routing Policy</div>
+                <div class="chart-subtitle">Three-tier quarantine decision gate</div>
+              </div>
+            </div>
+
+            <div class="gauge-wrapper">
+              <svg width="200" height="140" viewBox="0 0 200 130">
+                <!-- Background Arc -->
+                <path d="M 20 110 A 80 80 0 0 1 180 110" fill="none" stroke="var(--bg-card-alt)" stroke-width="18" stroke-linecap="round"/>
+                <!-- Green Segment (Clean < 0.40) -->
+                <path d="M 20 110 A 80 80 0 0 1 80 38" fill="none" stroke="var(--color-success)" stroke-width="18" stroke-linecap="round"/>
+                <!-- Amber Segment (Review 0.40 - 0.70) -->
+                <path d="M 86 34 A 80 80 0 0 1 140 50" fill="none" stroke="var(--color-warning)" stroke-width="18"/>
+                <!-- Red Segment (High Risk >= 0.70) -->
+                <path d="M 144 54 A 80 80 0 0 1 180 110" fill="none" stroke="var(--color-danger)" stroke-width="18" stroke-linecap="round"/>
+
+                <!-- Needle Indicator -->
+                <polygon points="98,110 102,110 100,32" fill="var(--text-main)" class="gauge-needle" id="gauge-needle" style="transform: rotate(-25deg);"/>
+                <circle cx="100" cy="110" r="8" fill="var(--text-main)"/>
+              </svg>
+
+              <div class="gauge-score-readout">
+                <div class="gauge-score-val" id="gauge-val">0.28</div>
+                <div class="gauge-tier-label" id="gauge-label">OPERATIONAL BOUNDARY (τ)</div>
+              </div>
+
+              <div class="tier-breakdown-list">
+                <div class="tier-row">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="tier-pill" style="background: var(--color-success-bg); color: var(--color-success);">Clean</span>
+                    <span>Score &lt; 0.40</span>
+                  </div>
+                  <span style="font-family: var(--font-mono); font-weight: 600;">silver.clean_records</span>
+                </div>
+                <div class="tier-row">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="tier-pill" style="background: var(--color-warning-bg); color: var(--color-warning);">Review</span>
+                    <span>0.40 – 0.70</span>
+                  </div>
+                  <span style="font-family: var(--font-mono); font-weight: 600;">dlq.review (Slack)</span>
+                </div>
+                <div class="tier-row">
+                  <div style="display: flex; align-items: center; gap: 8px;">
+                    <span class="tier-pill" style="background: var(--color-danger-bg); color: var(--color-danger);">Quarantine</span>
+                    <span>Score &ge; 0.70</span>
+                  </div>
+                  <span style="font-family: var(--font-mono); font-weight: 600;">dlq.high_risk (PagerDuty)</span>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Benchmark Datasets Table -->
+        <div class="table-card" style="margin-top: 24px;">
+          <div class="chart-header">
+            <div>
+              <div class="chart-title">Empirical Benchmark Inventory</div>
+              <div class="chart-subtitle">All 4 ground-truth production datasets verified in dissertation experiments</div>
+            </div>
+          </div>
+
+          <table class="custom-table">
+            <thead>
+              <tr>
+                <th>Dataset Name</th>
+                <th>Total Records</th>
+                <th>Features</th>
+                <th>Evaluated Anomaly Profile</th>
+                <th>PipeGuard DR</th>
+                <th>GE Baseline DR</th>
+                <th>DLQ Action</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td style="font-weight: 700;">Credit Card Fraud Detection</td>
+                <td style="font-family: var(--font-mono);">284,807</td>
+                <td style="font-family: var(--font-mono);">31</td>
+                <td>Authentic multivariate fraud clusters (PCA V1–V28)</td>
+                <td><span class="trend-pill positive">0.884 – 0.930</span></td>
+                <td><span class="trend-pill" style="background: var(--color-danger-bg); color: var(--color-danger);">0.000 (Failed)</span></td>
+                <td><span class="tier-pill" style="background: var(--color-danger-bg); color: var(--color-danger);">High-Risk DLQ</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 700;">NYC Yellow Taxi (Jan 2023)</td>
+                <td style="font-family: var(--font-mono);">3,066,766</td>
+                <td style="font-family: var(--font-mono);">19</td>
+                <td>70% null spike &amp; New Year's Eve demand surge</td>
+                <td><span class="trend-pill positive">1.000</span></td>
+                <td><span class="trend-pill neutral">0.909</span></td>
+                <td><span class="tier-pill" style="background: var(--color-warning-bg); color: var(--color-warning);">Review DLQ</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 700;">Server Machine Dataset (SMD)</td>
+                <td style="font-family: var(--font-mono);">708,405</td>
+                <td style="font-family: var(--font-mono);">38</td>
+                <td>Real cloud telemetry drift across 28 machines</td>
+                <td><span class="trend-pill positive">0.664</span></td>
+                <td><span class="trend-pill" style="background: var(--color-warning-bg); color: var(--color-warning);">0.536</span></td>
+                <td><span class="tier-pill" style="background: var(--color-danger-bg); color: var(--color-danger);">High-Risk DLQ</span></td>
+              </tr>
+              <tr>
+                <td style="font-weight: 700;">UCI Adult Census</td>
+                <td style="font-family: var(--font-mono);">32,561</td>
+                <td style="font-family: var(--font-mono);">15</td>
+                <td>Demographic distribution drift</td>
+                <td><span class="trend-pill positive">1.000</span></td>
+                <td><span class="trend-pill positive">1.000</span></td>
+                <td><span class="tier-pill" style="background: var(--color-success-bg); color: var(--color-success);">Clean Pass</span></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- ====================================================================
+           TAB 2: INTERACTIVE PIPELINE & STREAMING SIMULATION
+           ==================================================================== -->
+      <div id="tab-simulation" class="tab-content">
+        <!-- Control Deck -->
+        <div class="sim-control-deck" id="pipeline-exec-deck">
+          <div class="control-row">
+            <!-- Dataset Selector -->
+            <div class="control-group">
+              <label class="control-label">1. Target Ingestion Stream</label>
+              <div class="select-pill-group">
+                <button class="select-pill-btn active" id="btn-ds-cc" onclick="selectDataset('credit_card')">Credit Card</button>
+                <button class="select-pill-btn" id="btn-ds-nyc" onclick="selectDataset('nyc_taxi')">NYC Taxi</button>
+                <button class="select-pill-btn" id="btn-ds-smd" onclick="selectDataset('smd')">SMD Server</button>
+                <button class="select-pill-btn" id="btn-ds-census" onclick="selectDataset('uci_census')">UCI Census</button>
+              </div>
+            </div>
+
+            <!-- Framework Selector (The Winning Killshot) -->
+            <div class="control-group">
+              <label class="control-label">2. Evaluated Quality Framework</label>
+              <div class="select-pill-group">
+                <button class="select-pill-btn framework-btn active pipeguard" id="btn-fw-pg" onclick="selectFramework('pipeguard')">
+                  <span>🛡️ PipeGuard (Dual-Stage ML)</span>
+                </button>
+                <button class="select-pill-btn framework-btn ge" id="btn-fw-ge" onclick="selectFramework('great_expectations')">
+                  <span>📋 Great Expectations</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Batch Condition -->
+            <div class="control-group">
+              <label class="control-label">3. Ingestion Payload Profile</label>
+              <div class="select-pill-group">
+                <button class="select-pill-btn" id="btn-cond-clean" onclick="selectCondition('clean')">🟢 Clean Baseline</button>
+                <button class="select-pill-btn active" id="btn-cond-anom" onclick="selectCondition('anomalous')">🔴 Corrupted Anomaly</button>
+              </div>
+            </div>
+
+            <!-- Execute Button -->
+            <button class="btn-run-pipeline" onclick="runPipelineSimulation()">
+              <svg width="18" height="18" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z"></path></svg>
+              <span>Execute DAG Flow</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Live Visual DAG Pipeline Flow (Replicating User Screenshot 5 With Granular Scoring) -->
+        <div class="dag-visualizer" style="margin-top: 24px;">
+          <div style="display: flex; align-items: center; justify-content: space-between;">
+            <div>
+              <div class="chart-title">In-DAG Pipeline Execution Lifecycle</div>
+              <div class="chart-subtitle">Airflow execution path with real-time Stage 1 heuristics, Stage 2 ML ensemble &amp; DLQ routing</div>
+            </div>
+            <div id="sim-status-chip" class="badge-status" style="background: var(--bg-card-alt); color: var(--text-muted); font-size: 12px; font-family: var(--font-mono);">
+              Ready to execute
+            </div>
+          </div>
+
+          <div class="dag-flow-container">
+            <!-- Node 1: Ingestion Stream -->
+            <div class="dag-node" id="node-ingest">
+              <div class="dag-node-header">
+                <div class="dag-node-icon" id="node-ingest-icon">💳</div>
+                <div>
+                  <div class="dag-node-title" id="node-ingest-title">Credit Card Fraud</div>
+                  <div style="font-size: 11px; color: var(--text-muted); font-family: var(--font-mono);">Raw Ingest Worker</div>
+                </div>
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 4px; margin-top: 4px;">
+                <div class="metric-subrow"><span>Total rows:</span><span class="metric-subval" id="n1-rows">284,807</span></div>
+                <div class="metric-subrow"><span>Schema:</span><span class="metric-subval" id="n1-cols">31 columns</span></div>
+                <div class="metric-subrow"><span>Reference:</span><span class="metric-subval" id="n1-ref">10,000 rows</span></div>
+                <div class="metric-subrow"><span>Batch size:</span><span class="metric-subval" id="n1-batch">1,000 rows</span></div>
+              </div>
+              <div style="margin-top: auto; padding-top: 10px;">
+                <span id="n1-stream-chip" style="display: inline-block; width: 100%; text-align: center; padding: 4px; border-radius: var(--radius-sm); font-size: 10px; font-family: var(--font-mono); font-weight: 700; background: var(--brand-blue-light); color: var(--brand-blue);">
+                  ● STREAMING BATCH...
+                </span>
+              </div>
+            </div>
+
+            <!-- Arrow 1 -->
+            <div class="dag-arrow-col" id="arrow-col-1">
+              <div class="dag-arrow-line">
+                <div class="dag-arrow-particle"></div>
+              </div>
+            </div>
+
+            <!-- Node 2: Stage 1 - Structural -->
+            <div class="dag-node" id="node-stage1">
+              <div class="dag-node-header">
+                <div class="dag-node-icon" style="color: var(--brand-purple);">⚙️</div>
+                <div>
+                  <div class="dag-node-title">Stage 1 · Structural</div>
+                  <div style="font-size: 11px; color: var(--text-muted);">Auto-schema (mean + 2σ)</div>
+                </div>
+              </div>
+              
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                <div class="metric-subrow">
+                  <span>Null Rate Check:</span>
+                  <span class="metric-subval pass" id="s1-null-chk">PASS</span>
+                </div>
+                <div class="metric-subrow">
+                  <span>Schema Drift:</span>
+                  <span class="metric-subval stable" id="s1-schema-chk">STABLE</span>
+                </div>
+                <div class="metric-subrow">
+                  <span>Format Pattern:</span>
+                  <span class="metric-subval pass" id="s1-format-chk">PASS</span>
+                </div>
+              </div>
+
+              <div style="margin-top: 10px;">
+                <div style="display: flex; justify-content: space-between; font-size: 11px; font-family: var(--font-mono); font-weight: 600;">
+                  <span>Structural Score</span>
+                  <span id="s1-score-val">0.0000</span>
+                </div>
+                <div class="score-meter">
+                  <div class="score-meter-fill" id="s1-meter" style="background-color: var(--brand-purple); width: 0%;"></div>
+                </div>
+                <div style="font-size: 10.5px; color: var(--text-subtle); font-family: var(--font-mono); margin-top: 2px;">
+                  Weight ×0.35 · XCom broadcast →
+                </div>
+              </div>
+            </div>
+
+            <!-- Arrow 2 -->
+            <div class="dag-arrow-col" id="arrow-col-2">
+              <div class="dag-arrow-line">
+                <div class="dag-arrow-particle"></div>
+              </div>
+            </div>
+
+            <!-- Node 3: Stage 2 - Semantic ML Ensemble -->
+            <div class="dag-node" id="node-stage2">
+              <div class="dag-node-header">
+                <div class="dag-node-icon" style="color: var(--brand-blue);">🧠</div>
+                <div>
+                  <div class="dag-node-title">Stage 2 · Semantic ML</div>
+                  <div style="font-size: 11px; color: var(--text-muted);">Unsupervised Ensemble</div>
+                </div>
+              </div>
+
+              <div style="display: flex; flex-direction: column; gap: 6px;">
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 11px;">
+                    <span>Isolation Forest ×0.35</span>
+                    <span class="metric-subval" id="s2-if-val">0.0000</span>
+                  </div>
+                  <div class="score-meter"><div class="score-meter-fill" id="s2-if-meter" style="background-color: var(--brand-blue); width: 0%;"></div></div>
+                </div>
+
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 11px;">
+                    <span>KS-PSI (drift) ×0.20</span>
+                    <span class="metric-subval" id="s2-psi-val">0.0000</span>
+                  </div>
+                  <div class="score-meter"><div class="score-meter-fill" id="s2-psi-meter" style="background-color: var(--brand-purple); width: 0%;"></div></div>
+                </div>
+
+                <div>
+                  <div style="display: flex; justify-content: space-between; font-size: 11px;">
+                    <span>ADWIN (streaming) ×0.10</span>
+                    <span class="metric-subval" id="s2-adwin-val">0.0000</span>
+                  </div>
+                  <div class="score-meter"><div class="score-meter-fill" id="s2-adwin-meter" style="background-color: var(--brand-emerald-vibrant); width: 0%;"></div></div>
+                </div>
+              </div>
+
+              <div style="margin-top: 8px; padding: 6px 10px; background-color: var(--bg-card-alt); border-radius: var(--radius-sm);">
+                <div style="display: flex; justify-content: space-between; align-items: baseline;">
+                  <span style="font-size: 11px; font-weight: 600;">Composite:</span>
+                  <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 800; color: var(--text-main);" id="s2-comp-val">0.0000</span>
+                </div>
+                <div style="font-size: 10px; font-family: var(--font-mono); margin-top: 2px;" id="s2-thresh-status">
+                  Threshold 0.28 · <span style="color: var(--color-success); font-weight: 700;">✓ NOMINAL</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Arrow 3 -->
+            <div class="dag-arrow-col" id="arrow-col-3">
+              <div class="dag-arrow-line">
+                <div class="dag-arrow-particle"></div>
+              </div>
+            </div>
+
+            <!-- Node 4: Quarantine (DLQ) -->
+            <div class="dag-node" id="node-routing">
+              <div class="dag-node-header">
+                <div class="dag-node-icon" style="color: var(--brand-emerald);">📬</div>
+                <div>
+                  <div class="dag-node-title">Quarantine (DLQ)</div>
+                  <div style="font-size: 11px; color: var(--text-muted);">Destination Routing</div>
+                </div>
+              </div>
+
+              <!-- Glowing Destination Orb -->
+              <div class="dest-orb clean" id="dest-orb-icon">✓</div>
+
+              <div style="text-align: center;">
+                <div style="font-size: 12px; font-weight: 700; color: var(--text-main);" id="dest-verdict-title">CLEAN → SILVER TABLE</div>
+                <div style="font-size: 11px; font-family: var(--font-mono); color: var(--text-muted); margin-top: 2px;" id="dest-rule-bracket">Score &lt; 0.28</div>
+                <div style="font-size: 11px; font-family: var(--font-mono); color: var(--brand-blue); font-weight: 600; margin-top: 2px;" id="dest-target-table">silver.clean_records</div>
+                <div style="font-size: 10.5px; color: var(--color-success); font-weight: 600; margin-top: 4px;" id="dest-pipe-action">Pipeline Cleared</div>
+              </div>
+
+              <div style="margin-top: auto; padding-top: 8px; border-top: 1px solid var(--border-subtle); text-align: center; font-size: 10px; color: var(--text-subtle);">
+                PostgreSQL persistence<br>dbt materialization
+              </div>
+            </div>
+          </div>
+
+          <!-- Execution Result Banner -->
+          <div id="execution-result-banner" class="execution-result-card" style="background-color: var(--bg-card-alt); border: 1px solid var(--border-subtle);">
+            <div class="result-icon-large" id="result-icon" style="background-color: var(--brand-blue-light); color: var(--brand-blue);">💡</div>
+            <div class="result-content">
+              <div class="result-headline" id="result-headline">Select parameters above and click "Execute DAG Flow"</div>
+              <div class="result-details" id="result-details">
+                Test the fundamental research question: How does PipeGuard's multi-perspective unsupervised ML compare directly against Great Expectations when subtle multivariate fraud anomalies are injected?
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 40-Microbatch Sequential Streaming Timeline (Replicating User Screenshot 4) -->
+        <div class="streaming-card" style="margin-top: 24px;">
+          <!-- Top Control Header Bar -->
+          <div class="streaming-top-bar">
+            <div>
+              <div class="chart-title" style="font-size: 18px;">40-Microbatch Sequential Streaming Timeline</div>
+              <div class="stream-meta-line" style="margin-top: 4px;">
+                <span>Streaming metric: <strong class="stream-meta-val">trip_distance</strong></span>
+                <span>·</span>
+                <span>Detection threshold: <strong class="stream-meta-val">τ = 0.28</strong></span>
+                <span>·</span>
+                <span>Live Feed: <strong style="color: var(--color-success);">NYC TAXI INGESTION</strong></span>
+              </div>
+            </div>
+
+            <!-- Streaming Action Controls -->
+            <div class="streaming-control-group">
+              <button class="btn-stream-action primary" id="btn-stream-play" onclick="toggleStreamSimulation()">
+                <svg width="14" height="14" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"></path></svg>
+                <span id="btn-stream-play-txt">Simulate Stream</span>
+              </button>
+              <button class="btn-stream-action" onclick="stepStreamForward()">
+                <span>→ Step</span>
+              </button>
+              <button class="btn-stream-action" onclick="resetStreamSimulation()">
+                <span>↺ Reset</span>
+              </button>
+
+              <div class="rate-selector">
+                <span>Rate:</span>
+                <button class="rate-pill" id="rate-fast" onclick="setStreamSpeed(120, 'fast')">Fast</button>
+                <button class="rate-pill active" id="rate-norm" onclick="setStreamSpeed(350, 'norm')">Normal</button>
+                <button class="rate-pill" id="rate-slow" onclick="setStreamSpeed(750, 'slow')">Slow</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Real-Time Telemetry HUD -->
+          <div class="stream-hud-grid">
+            <div class="hud-stat-box">
+              <div class="hud-stat-lbl">Active Batch</div>
+              <div class="hud-stat-val" id="hud-batch">Batch #10</div>
+            </div>
+            <div class="hud-stat-box">
+              <div class="hud-stat-lbl">Metric Value</div>
+              <div class="hud-stat-val" id="hud-metric">2.41 mi</div>
+            </div>
+            <div class="hud-stat-box">
+              <div class="hud-stat-lbl">PipeGuard Score</div>
+              <div class="hud-stat-val" id="hud-score" style="color: var(--brand-blue);">0.0647</div>
+            </div>
+            <div class="hud-stat-box">
+              <div class="hud-stat-lbl">ADWIN Drift State</div>
+              <div class="hud-stat-val" id="hud-drift" style="color: var(--color-success);">STABLE</div>
+            </div>
+            <div class="hud-stat-box">
+              <div class="hud-stat-lbl">Routing Gate</div>
+              <div class="hud-stat-val" id="hud-routing" style="color: var(--color-success); font-size: 13px;">CLEAN (Silver)</div>
+            </div>
+          </div>
+
+          <!-- Dynamic Streaming Canvas / SVG Graph Viewport -->
+          <div class="stream-chart-viewport" id="stream-chart-box">
+            <svg id="live-stream-svg" width="100%" height="100%" viewBox="0 0 850 220" preserveAspectRatio="none">
+              <!-- Grid lines & content populated by JavaScript -->
+            </svg>
+          </div>
+
+          <!-- Bottom Legend -->
+          <div class="stream-legend-footer">
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="display: inline-block; width: 14px; height: 12px; background: rgba(220, 38, 38, 0.15); border: 1px dashed var(--color-danger); vertical-align: middle;"></span>
+              <span>Injected Anomaly Window (Batches 25–34)</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="display: inline-block; width: 10px; height: 10px; background: var(--brand-blue); border-radius: 50%; vertical-align: middle;"></span>
+              <span>PipeGuard Composite Risk Score</span>
+            </div>
+            <div style="display: flex; align-items: center; gap: 8px;">
+              <span style="display: inline-block; width: 14px; height: 2px; background: var(--color-danger); border-top: 2px dashed var(--color-danger); vertical-align: middle;"></span>
+              <span>Detection Boundary (τ = 0.28)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <!-- ========================================================================
+       DATA & JAVASCRIPT SIMULATION LOGIC
+       ======================================================================== -->
+  <script>
+    // State
+    let currentTab = 'dashboard';
+    let currentDataset = 'credit_card';
+    let currentFramework = 'pipeguard';
+    let currentCondition = 'anomalous';
+
+    // Streaming state
+    let streamCurrentBatch = 10;
+    const STREAM_START = 10;
+    const STREAM_END = 49;
+    let isStreamPlaying = false;
+    let streamTimer = null;
+    let streamSpeedMs = 350;
+
+    // Full 40 Microbatches (NYC Taxi Jan 2023)
+    const STREAM_BATCHES = [
+      { b: 10, val: "2.35 mi", pg: 0.0647, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 11, val: "2.41 mi", pg: 0.0683, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 12, val: "2.28 mi", pg: 0.0624, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 13, val: "2.39 mi", pg: 0.0639, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 14, val: "2.55 mi", pg: 0.0726, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 15, val: "2.48 mi", pg: 0.0705, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 16, val: "2.61 mi", pg: 0.0753, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 17, val: "2.42 mi", pg: 0.0710, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 18, val: "2.53 mi", pg: 0.0732, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 19, val: "2.57 mi", pg: 0.0742, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 20, val: "2.49 mi", pg: 0.0726, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 21, val: "2.62 mi", pg: 0.0752, ge: 0, anom: false, label: "Nominal Baseline" },
+      { b: 22, val: "2.88 mi", pg: 0.0855, ge: 0, anom: false, label: "Pre-event shift" },
+      { b: 23, val: "3.45 mi", pg: 0.1050, ge: 0, anom: false, label: "Pre-event shift" },
+      { b: 24, val: "18.42 mi", pg: 0.2948, ge: 0, anom: false, label: "⚡ NYE Demand Surge" }, // Authentic Shock!
+      { b: 25, val: "26.15 mi", pg: 0.3619, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 26, val: "25.80 mi", pg: 0.3516, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 27, val: "22.10 mi", pg: 0.3114, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 28, val: "21.40 mi", pg: 0.3064, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 29, val: "22.05 mi", pg: 0.3131, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 30, val: "21.90 mi", pg: 0.3113, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 31, val: "21.75 mi", pg: 0.3097, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 32, val: "21.82 mi", pg: 0.3105, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 33, val: "20.65 mi", pg: 0.2989, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 34, val: "20.60 mi", pg: 0.2988, ge: 1, anom: true, label: "🚨 Injected Anomaly" },
+      { b: 35, val: "2.90 mi", pg: 0.0894, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 36, val: "2.85 mi", pg: 0.0884, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 37, val: "2.88 mi", pg: 0.0896, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 38, val: "2.81 mi", pg: 0.0865, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 39, val: "2.99 mi", pg: 0.0933, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 40, val: "2.84 mi", pg: 0.0888, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 41, val: "2.80 mi", pg: 0.0855, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 42, val: "2.92 mi", pg: 0.0912, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 43, val: "3.01 mi", pg: 0.0944, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 44, val: "3.10 mi", pg: 0.0992, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 45, val: "3.18 mi", pg: 0.1055, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 46, val: "3.05 mi", pg: 0.0954, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 47, val: "3.08 mi", pg: 0.0976, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 48, val: "3.02 mi", pg: 0.0946, ge: 0, anom: false, label: "Stream Normalized" },
+      { b: 49, val: "3.04 mi", pg: 0.0957, ge: 0, anom: false, label: "Stream Normalized" }
+    ];
+
+    // Dataset Metadata
+    const DATASETS = {
+      credit_card: {
+        title: "Credit Card Fraud",
+        icon: "💳",
+        rows: "284,807",
+        cols: "31 columns",
+        ref: "10,000 rows",
+        batch: "1,000 rows",
+        s1_anom: { nulls: "PASS", schema: "STABLE", fmt: "PASS", score: "0.0000" },
+        s2_anom: { if_score: "0.8840", psi_score: "0.4120", adwin: "0.0000", comp: "0.8840", routing: "high_risk" },
+        ge_anom: { passed: true, score: "0.0000", leak: true }
+      },
+      nyc_taxi: {
+        title: "NYC Taxi (Jan 2023)",
+        icon: "🚕",
+        rows: "3,060,000",
+        cols: "19 columns",
+        ref: "10,000 rows",
+        batch: "5,000 rows",
+        s1_anom: { nulls: "VIOLATION (+68.4%)", schema: "STABLE", fmt: "PASS", score: "0.6000" },
+        s2_anom: { if_score: "0.2044", psi_score: "0.0625", adwin: "1.0000", comp: "0.3316", routing: "review" },
+        ge_anom: { passed: false, score: "1.0000", leak: false }
+      },
+      smd: {
+        title: "Server Machine (SMD)",
+        icon: "🖥️",
+        rows: "708,405",
+        cols: "38 columns",
+        ref: "10,000 rows",
+        batch: "2,500 rows",
+        s1_anom: { nulls: "PASS", schema: "STABLE", fmt: "PASS", score: "0.0000" },
+        s2_anom: { if_score: "0.6640", psi_score: "0.3200", adwin: "0.0000", comp: "0.6640", routing: "review" },
+        ge_anom: { passed: true, score: "0.0000", leak: true }
+      },
+      uci_census: {
+        title: "UCI Adult Census",
+        icon: "👥",
+        rows: "32,561",
+        cols: "15 columns",
+        ref: "10,000 rows",
+        batch: "1,000 rows",
+        s1_anom: { nulls: "PASS", schema: "DRIFT (+2 cols)", fmt: "PASS", score: "0.3000" },
+        s2_anom: { if_score: "0.4200", psi_score: "0.5500", adwin: "0.0000", comp: "0.4450", routing: "review" },
+        ge_anom: { passed: false, score: "1.0000", leak: false }
+      }
+    };
+
+    // Tab Switching
+    function switchTab(tabId) {
+      currentTab = tabId;
+      document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+      document.querySelectorAll('.nav-btn').forEach(el => el.classList.remove('active'));
+      
+      document.getElementById(`tab-${tabId}`).classList.add('active');
+      document.getElementById(`btn-tab-${tabId}`).classList.add('active');
+      
+      document.getElementById('page-heading').innerText = 
+        tabId === 'dashboard' ? 'Executive Research Dashboard' : 'Interactive Pipeline & Streaming Simulation';
+      
+      if (tabId === 'simulation') {
+        renderLiveStreamingSVG();
+      }
+    }
+
+    // Launch Simulator Action (Fixes Issue 1)
+    function launchSimulatorAction() {
+      switchTab('simulation');
+      const simDeck = document.getElementById('pipeline-exec-deck');
+      if (simDeck) {
+        simDeck.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      setTimeout(() => {
+        runPipelineSimulation();
+      }, 400);
+    }
+
+    // Dataset Selection
+    function selectDataset(ds) {
+      currentDataset = ds;
+      ['cc', 'nyc', 'smd', 'census'].forEach(k => {
+        const sideEl = document.getElementById(`side-ds-${k}`);
+        const btnEl = document.getElementById(`btn-ds-${k}`);
+        if (sideEl) sideEl.classList.remove('active');
+        if (btnEl) btnEl.classList.remove('active');
+      });
+
+      const keyMap = { 'credit_card': 'cc', 'nyc_taxi': 'nyc', 'smd': 'smd', 'uci_census': 'census' };
+      const shortKey = keyMap[ds];
+      if (document.getElementById(`side-ds-${shortKey}`)) document.getElementById(`side-ds-${shortKey}`).classList.add('active');
+      if (document.getElementById(`btn-ds-${shortKey}`)) document.getElementById(`btn-ds-${shortKey}`).classList.add('active');
+
+      updateDatasetNodeUI();
+      updateSimulationContext();
+    }
+
+    function updateDatasetNodeUI() {
+      const meta = DATASETS[currentDataset];
+      document.getElementById('node-ingest-title').innerText = meta.title;
+      document.getElementById('node-ingest-icon').innerText = meta.icon;
+      document.getElementById('n1-rows').innerText = meta.rows;
+      document.getElementById('n1-cols').innerText = meta.cols;
+      document.getElementById('n1-ref').innerText = meta.ref;
+      document.getElementById('n1-batch').innerText = meta.batch;
+    }
+
+    // Framework Selection
+    function selectFramework(fw) {
+      currentFramework = fw;
+      document.getElementById('btn-fw-pg').classList.toggle('active', fw === 'pipeguard');
+      document.getElementById('btn-fw-ge').classList.toggle('active', fw === 'great_expectations');
+      updateSimulationContext();
+    }
+
+    // Condition Selection
+    function selectCondition(cond) {
+      currentCondition = cond;
+      document.getElementById('btn-cond-clean').classList.toggle('active', cond === 'clean');
+      document.getElementById('btn-cond-anom').classList.toggle('active', cond === 'anomalous');
+      updateSimulationContext();
+    }
+
+    function updateSimulationContext() {
+      const banner = document.getElementById('execution-result-banner');
+      const headline = document.getElementById('result-headline');
+      const details = document.getElementById('result-details');
+      const icon = document.getElementById('result-icon');
+      const statusChip = document.getElementById('sim-status-chip');
+      
+      statusChip.innerText = `Selected: ${currentDataset.toUpperCase()} · ${currentFramework === 'pipeguard' ? 'PipeGuard' : 'Great Expectations'} · ${currentCondition.toUpperCase()}`;
+      
+      headline.innerText = 'Ready to execute DAG pipeline';
+      details.innerText = `Click "Execute DAG Flow" to watch ${currentFramework === 'pipeguard' ? 'PipeGuard dual-stage ensemble' : 'Great Expectations declarative rules'} process the ${currentCondition} payload.`;
+      banner.style.backgroundColor = 'var(--bg-card-alt)';
+      banner.style.borderColor = 'var(--border-subtle)';
+      icon.innerText = '⚡';
+      icon.style.backgroundColor = 'var(--brand-blue-light)';
+      icon.style.color = 'var(--brand-blue)';
+    }
+
+    // Slower, cinematic DAG Execution Flow (Fixes Issue 5)
+    function runPipelineSimulation() {
+      const statusChip = document.getElementById('sim-status-chip');
+      const nodes = [
+        document.getElementById('node-ingest'),
+        document.getElementById('node-stage1'),
+        document.getElementById('node-stage2'),
+        document.getElementById('node-routing')
+      ];
+      const arrowCols = [
+        document.getElementById('arrow-col-1'),
+        document.getElementById('arrow-col-2'),
+        document.getElementById('arrow-col-3')
+      ];
+
+      // Reset states
+      nodes.forEach(n => { n.className = 'dag-node'; });
+      arrowCols.forEach(a => { a.classList.remove('flowing'); });
+      resetNodeReadouts();
+
+      statusChip.innerText = 'Extracting Microbatch...';
+      nodes[0].classList.add('active-stage');
+
+      // T = 0.9s: Flow through Arrow 1 to Stage 1
+      setTimeout(() => {
+        nodes[0].classList.remove('active-stage');
+        nodes[0].classList.add('passed');
+        arrowCols[0].classList.add('flowing');
+        nodes[1].classList.add('active-stage');
+        statusChip.innerText = 'Executing Stage 1 Structural Checks (μ + 2σ)...';
+      }, 900);
+
+      // T = 2.0s: Stage 1 scores resolve
+      setTimeout(() => {
+        applyStage1Readout();
+      }, 1600);
+
+      // T = 2.4s: Flow through Arrow 2 to Stage 2 ML
+      setTimeout(() => {
+        nodes[1].classList.remove('active-stage');
+        nodes[1].classList.add('passed');
+        arrowCols[0].classList.remove('flowing');
+        arrowCols[1].classList.add('flowing');
+        nodes[2].classList.add('active-stage');
+        statusChip.innerText = 'Evaluating Stage 2 ML Ensemble (Isolation Forest + PSI + ADWIN)...';
+      }, 2400);
+
+      // T = 3.3s: Stage 2 ML scores resolve
+      setTimeout(() => {
+        applyStage2Readout();
+      }, 3100);
+
+      // T = 3.8s: Flow through Arrow 3 to Destination Routing
+      setTimeout(() => {
+        nodes[2].classList.remove('active-stage');
+        nodes[2].classList.add('passed');
+        arrowCols[1].classList.remove('flowing');
+        arrowCols[2].classList.add('flowing');
+        nodes[3].classList.add('active-stage');
+        statusChip.innerText = 'Applying 3-Tier Quarantine Partition Routing...';
+      }, 3800);
+
+      // T = 4.6s: Destination locks in and verdict banner displays
+      setTimeout(() => {
+        arrowCols[2].classList.remove('flowing');
+        nodes[3].classList.remove('active-stage');
+        finalizeRoutingAndVerdict();
+      }, 4600);
+    }
+
+    function resetNodeReadouts() {
+      document.getElementById('s1-null-chk').innerText = 'EVALUATING...';
+      document.getElementById('s1-null-chk').className = 'metric-subval';
+      document.getElementById('s1-schema-chk').innerText = 'CHECKING...';
+      document.getElementById('s1-schema-chk').className = 'metric-subval';
+      document.getElementById('s1-format-chk').innerText = 'CHECKING...';
+      document.getElementById('s1-format-chk').className = 'metric-subval';
+      document.getElementById('s1-score-val').innerText = '0.0000';
+      document.getElementById('s1-meter').style.width = '0%';
+
+      document.getElementById('s2-if-val').innerText = '0.0000';
+      document.getElementById('s2-if-meter').style.width = '0%';
+      document.getElementById('s2-psi-val').innerText = '0.0000';
+      document.getElementById('s2-psi-meter').style.width = '0%';
+      document.getElementById('s2-adwin-val').innerText = '0.0000';
+      document.getElementById('s2-adwin-meter').style.width = '0%';
+      document.getElementById('s2-comp-val').innerText = '0.0000';
+      document.getElementById('s2-thresh-status').innerHTML = 'Threshold 0.28 · <span style="color: var(--text-muted);">STANDBY</span>';
+
+      document.getElementById('dest-orb-icon').className = 'dest-orb clean';
+      document.getElementById('dest-orb-icon').innerText = '•';
+      document.getElementById('dest-verdict-title').innerText = 'Routing Decision...';
+    }
+
+    function applyStage1Readout() {
+      const meta = DATASETS[currentDataset];
+      if (currentCondition === 'clean') {
+        document.getElementById('s1-null-chk').innerText = 'PASS (0.00%)';
+        document.getElementById('s1-null-chk').className = 'metric-subval pass';
+        document.getElementById('s1-schema-chk').innerText = 'STABLE';
+        document.getElementById('s1-schema-chk').className = 'metric-subval stable';
+        document.getElementById('s1-format-chk').innerText = 'PASS';
+        document.getElementById('s1-format-chk').className = 'metric-subval pass';
+        document.getElementById('s1-score-val').innerText = '0.0000';
+        document.getElementById('s1-meter').style.width = '4%';
+      } else {
+        document.getElementById('s1-null-chk').innerText = meta.s1_anom.nulls;
+        document.getElementById('s1-null-chk').className = 'metric-subval ' + (meta.s1_anom.nulls.includes('VIOLATION') ? 'violation' : 'pass');
+        document.getElementById('s1-schema-chk').innerText = meta.s1_anom.schema;
+        document.getElementById('s1-schema-chk').className = 'metric-subval ' + (meta.s1_anom.schema.includes('DRIFT') ? 'amber' : 'stable');
+        document.getElementById('s1-format-chk').innerText = meta.s1_anom.fmt;
+        document.getElementById('s1-format-chk').className = 'metric-subval pass';
+        document.getElementById('s1-score-val').innerText = meta.s1_anom.score;
+        document.getElementById('s1-meter').style.width = (parseFloat(meta.s1_anom.score) * 100) + '%';
+      }
+    }
+
+    function applyStage2Readout() {
+      const meta = DATASETS[currentDataset];
+      if (currentFramework === 'great_expectations') {
+        // GE is rule based: Stage 2 ML is bypassed
+        document.getElementById('s2-if-val').innerText = 'N/A (Rule Mode)';
+        document.getElementById('s2-psi-val').innerText = 'N/A (Rule Mode)';
+        document.getElementById('s2-adwin-val').innerText = 'N/A (Rule Mode)';
+        document.getElementById('s2-comp-val').innerText = currentCondition === 'clean' || meta.ge_anom.leak ? '0.0000' : '1.0000';
+        document.getElementById('s2-thresh-status').innerHTML = meta.ge_anom.leak && currentCondition === 'anomalous' ? 
+          '<span style="color: var(--color-danger); font-weight: 700;">RULES PASSED · COVARIANCE BLIND</span>' : 
+          'Static Column Assertions';
+        return;
+      }
+
+      // PipeGuard Mode
+      if (currentCondition === 'clean') {
+        document.getElementById('s2-if-val').innerText = '0.0420';
+        document.getElementById('s2-if-meter').style.width = '4.2%';
+        document.getElementById('s2-psi-val').innerText = '0.0310';
+        document.getElementById('s2-psi-meter').style.width = '3.1%';
+        document.getElementById('s2-adwin-val').innerText = '0.0000';
+        document.getElementById('s2-adwin-meter').style.width = '0%';
+        document.getElementById('s2-comp-val').innerText = '0.0680';
+        document.getElementById('s2-thresh-status').innerHTML = 'Threshold 0.28 · <span style="color: var(--color-success); font-weight: 700;">✓ NOMINAL</span>';
+      } else {
+        const s2 = meta.s2_anom;
+        document.getElementById('s2-if-val').innerText = s2.if_score;
+        document.getElementById('s2-if-meter').style.width = (parseFloat(s2.if_score) * 100) + '%';
+        document.getElementById('s2-psi-val').innerText = s2.psi_score;
+        document.getElementById('s2-psi-meter').style.width = (parseFloat(s2.psi_score) * 100) + '%';
+        document.getElementById('s2-adwin-val').innerText = s2.adwin;
+        document.getElementById('s2-adwin-meter').style.width = (parseFloat(s2.adwin) * 100) + '%';
+        document.getElementById('s2-comp-val').innerText = s2.comp;
+        document.getElementById('s2-thresh-status').innerHTML = 'Threshold 0.28 · <span style="color: var(--color-danger); font-weight: 700;">⚡ ANOMALOUS</span>';
+      }
+    }
+
+    function finalizeRoutingAndVerdict() {
+      const banner = document.getElementById('execution-result-banner');
+      const headline = document.getElementById('result-headline');
+      const details = document.getElementById('result-details');
+      const icon = document.getElementById('result-icon');
+      const statusChip = document.getElementById('sim-status-chip');
+      const routingNode = document.getElementById('node-routing');
+      const orb = document.getElementById('dest-orb-icon');
+      const vTitle = document.getElementById('dest-verdict-title');
+      const rBracket = document.getElementById('dest-rule-bracket');
+      const tTable = document.getElementById('dest-target-table');
+      const pAction = document.getElementById('dest-pipe-action');
+
+      const meta = DATASETS[currentDataset];
+
+      if (currentFramework === 'great_expectations') {
+        if (currentCondition === 'anomalous' && meta.ge_anom.leak) {
+          // THE FAMOUS KILLSHOT LEAK (Credit Card / SMD)
+          routingNode.classList.add('leaked');
+          orb.className = 'dest-orb leak';
+          orb.innerText = '✕';
+          vTitle.innerText = '❌ CORRUPT → SILVER LEAK';
+          rBracket.innerText = 'Univariate Rules: PASSED';
+          tTable.innerText = 'silver.clean_records';
+          pAction.innerText = '⚠️ SILENT DATA CORRUPTION';
+
+          statusChip.innerText = 'DAG COMPLETED — SILENT CORRUPTION LEAK';
+          banner.style.backgroundColor = 'var(--color-danger-bg)';
+          banner.style.border = '1px solid var(--color-danger)';
+          icon.innerText = '❌';
+          icon.style.backgroundColor = 'var(--color-danger)';
+          icon.style.color = 'white';
+          headline.innerText = 'FALSE NEGATIVE FAILURE: Great Expectations PASSED the Corrupted Batch (DR = 0.000)';
+          headline.style.color = 'var(--color-danger)';
+          details.innerHTML = `<strong>Why GE Failed:</strong> The anomaly was a multivariate PCA covariance shift. Every individual feature remained within standard univariate min/max bounds (28/28 column checks satisfied).<br><span style="color: var(--color-danger); font-weight: 700;">Outcome: Corrupted records bypassed quality gates and poisoned silver.clean_records analytical tables!</span>`;
+        } else if (currentCondition === 'clean') {
+          routingNode.classList.add('passed');
+          orb.className = 'dest-orb clean';
+          orb.innerText = '✓';
+          vTitle.innerText = 'CLEAN → SILVER TABLE';
+          rBracket.innerText = 'All Column Rules Passed';
+          tTable.innerText = 'silver.clean_records';
+          pAction.innerText = 'Pipeline Cleared';
+
+          statusChip.innerText = 'DAG COMPLETED — CLEAN PASS';
+          banner.style.backgroundColor = 'var(--color-success-bg)';
+          banner.style.border = '1px solid var(--color-success)';
+          icon.innerText = '✓';
+          icon.style.backgroundColor = 'var(--color-success)';
+          icon.style.color = 'white';
+          headline.innerText = 'Great Expectations: Clean Batch Passed (FPR = 0.000)';
+          headline.style.color = 'var(--color-success)';
+          details.innerHTML = `All static column expectations satisfied. Clean batch passed into production staging views.`;
+        } else {
+          // Structural rule catch (e.g., NYC null spike)
+          routingNode.classList.add('quarantined');
+          orb.className = 'dest-orb quarantine';
+          orb.innerText = '🛑';
+          vTitle.innerText = '🛑 DAG HALTED';
+          rBracket.innerText = 'Expectation Failed';
+          tTable.innerText = 'Partition Blocked';
+          pAction.innerText = 'Branch Terminated';
+
+          statusChip.innerText = 'DAG HALTED — SYNTAX VIOLATION';
+          banner.style.backgroundColor = 'var(--color-warning-bg)';
+          banner.style.border = '1px solid var(--color-warning)';
+          icon.innerText = '⚠️';
+          icon.style.backgroundColor = 'var(--color-warning)';
+          icon.style.color = 'white';
+          headline.innerText = 'Great Expectations Flagged Structural Violation (DR = 1.000)';
+          headline.style.color = 'var(--color-warning)';
+          details.innerHTML = `Single-column null threshold was violated. However, GE abruptly halted the entire downstream DAG branch, forcing costly manual on-call developer intervention.`;
+        }
+      } else {
+        // PIPEGUARD EXECUTION
+        if (currentCondition === 'anomalous') {
+          const s2 = meta.s2_anom;
+          routingNode.classList.add('quarantined');
+          
+          if (s2.routing === 'high_risk') {
+            orb.className = 'dest-orb quarantine';
+            orb.innerText = '🚨';
+            vTitle.innerText = '🚨 HIGH RISK QUARANTINE';
+            rBracket.innerText = 'Score ≥ 0.70';
+            tTable.innerText = 'dlq.high_risk';
+            pAction.innerText = 'PagerDuty Incident · Quarantined';
+          } else {
+            orb.className = 'dest-orb review';
+            orb.innerText = '⚠️';
+            vTitle.innerText = '⚠️ DLQ REVIEW QUEUE';
+            rBracket.innerText = '0.28 ≤ Score < 0.70';
+            tTable.innerText = 'dlq.review';
+            pAction.innerText = 'Slack Alert · Non-blocking';
+          }
+
+          statusChip.innerText = 'QUARANTINE ENFORCED — DLQ WRITTEN';
+          banner.style.backgroundColor = 'var(--color-success-bg)';
+          banner.style.border = '1px solid var(--color-success)';
+          icon.innerText = '🛡️';
+          icon.style.backgroundColor = 'var(--brand-emerald)';
+          icon.style.color = 'white';
+          headline.innerText = `SUCCESS: PipeGuard Detected Anomaly & Isolated Payload (DR = 1.000)`;
+          headline.style.color = 'var(--brand-emerald)';
+          details.innerHTML = `<strong>Stage 1 (Structure):</strong> Score = ${document.getElementById('s1-score-val').innerText} &nbsp;|&nbsp; <strong>Stage 2 (Ensemble):</strong> IF = ${s2.if_score}, PSI = ${s2.psi_score}, ADWIN = ${s2.adwin}<br><strong>Composite Risk Score:</strong> ${s2.comp} (piercing τ = 0.28 cutoff).<br><strong>Operational Action:</strong> Routed to <code>${tTable.innerText}</code> Parquet partition with audit hash <code>e3b0c442...</code>. Production SLA preserved!`;
+        } else {
+          routingNode.classList.add('passed');
+          orb.className = 'dest-orb clean';
+          orb.innerText = '✓';
+          vTitle.innerText = 'CLEAN → SILVER TABLE';
+          rBracket.innerText = 'Score < 0.28';
+          tTable.innerText = 'silver.clean_records';
+          pAction.innerText = 'Pipeline Cleared';
+
+          statusChip.innerText = 'CLEAN PASS — ZERO FALSE ALARM';
+          banner.style.backgroundColor = 'var(--color-success-bg)';
+          banner.style.border = '1px solid var(--color-success)';
+          icon.innerText = '✓';
+          icon.style.backgroundColor = 'var(--brand-emerald-vibrant)';
+          icon.style.color = '#0F172A';
+          headline.innerText = 'PipeGuard: Clean Baseline Certified (Score: 0.068 < 0.28, FPR = 0.000)';
+          headline.style.color = 'var(--brand-emerald)';
+          details.innerHTML = `Batch verified through Stage 1 Gaussian bounds and Stage 2 ML ensemble. Composite risk remained steady at 0.068. Records materialized directly into <code>silver.clean_records</code> with zero delay.`;
+        }
+      }
+    }
+
+    // ========================================================================
+    // STREAMING SIMULATION ENGINE (Fixes Issue 3 & 4)
+    // ========================================================================
+    function toggleStreamSimulation() {
+      if (isStreamPlaying) {
+        pauseStreamSimulation();
+      } else {
+        startStreamSimulation();
+      }
+    }
+
+    function startStreamSimulation() {
+      isStreamPlaying = true;
+      document.getElementById('btn-stream-play-txt').innerText = 'Pause Stream';
+      document.getElementById('btn-stream-play').style.backgroundColor = '#E11D48';
+      document.getElementById('btn-stream-play').style.borderColor = '#E11D48';
+      document.getElementById('btn-stream-play').style.color = 'white';
+
+      streamTimer = setInterval(() => {
+        if (streamCurrentBatch >= STREAM_END) {
+          pauseStreamSimulation();
+          return;
+        }
+        streamCurrentBatch++;
+        updateStreamHUD();
+        renderLiveStreamingSVG();
+      }, streamSpeedMs);
+    }
+
+    function pauseStreamSimulation() {
+      isStreamPlaying = false;
+      clearInterval(streamTimer);
+      document.getElementById('btn-stream-play-txt').innerText = 'Simulate Stream';
+      document.getElementById('btn-stream-play').style.backgroundColor = '#06B6D4';
+      document.getElementById('btn-stream-play').style.borderColor = '#06B6D4';
+      document.getElementById('btn-stream-play').style.color = '#0F172A';
+    }
+
+    function stepStreamForward() {
+      pauseStreamSimulation();
+      if (streamCurrentBatch < STREAM_END) {
+        streamCurrentBatch++;
+        updateStreamHUD();
+        renderLiveStreamingSVG();
+      }
+    }
+
+    function resetStreamSimulation() {
+      pauseStreamSimulation();
+      streamCurrentBatch = STREAM_START;
+      updateStreamHUD();
+      renderLiveStreamingSVG();
+    }
+
+    function setStreamSpeed(speedMs, pillId) {
+      streamSpeedMs = speedMs;
+      ['fast', 'norm', 'slow'].forEach(k => {
+        document.getElementById(`rate-${k}`).classList.toggle('active', k === pillId);
+      });
+      if (isStreamPlaying) {
+        pauseStreamSimulation();
+        startStreamSimulation();
+      }
+    }
+
+    function updateStreamHUD() {
+      const idx = streamCurrentBatch - STREAM_START;
+      const pt = STREAM_BATCHES[idx];
+      if (!pt) return;
+
+      document.getElementById('hud-batch').innerText = `Batch #${pt.b}`;
+      document.getElementById('hud-metric').innerText = pt.val;
+      document.getElementById('hud-score').innerText = pt.pg.toFixed(4);
+
+      const driftEl = document.getElementById('hud-drift');
+      const routingEl = document.getElementById('hud-routing');
+
+      if (pt.b === 24) {
+        driftEl.innerText = '⚡ NYE SURGE';
+        driftEl.style.color = 'var(--brand-blue)';
+        routingEl.innerText = 'REVIEW (dlq.review)';
+        routingEl.style.color = 'var(--color-warning)';
+      } else if (pt.anom) {
+        driftEl.innerText = '🚨 INJECTED DRIFT';
+        driftEl.style.color = 'var(--color-danger)';
+        routingEl.innerText = 'QUARANTINE (dlq.high_risk)';
+        routingEl.style.color = 'var(--color-danger)';
+      } else {
+        driftEl.innerText = 'STABLE (Nominal)';
+        driftEl.style.color = 'var(--color-success)';
+        routingEl.innerText = 'CLEAN (Silver)';
+        routingEl.style.color = 'var(--color-success)';
+      }
+    }
+
+    function renderLiveStreamingSVG() {
+      const svg = document.getElementById('live-stream-svg');
+      if (!svg) return;
+
+      const w = 850;
+      const h = 220;
+      const padL = 50;
+      const padR = 25;
+      const padT = 30;
+      const padB = 35;
+
+      const chartW = w - padL - padR;
+      const chartH = h - padT - padB;
+
+      // Coordinate scaling
+      const minB = 10;
+      const maxB = 49;
+      const minS = 0.0;
+      const maxS = 0.45;
+
+      const getX = (b) => padL + ((b - minB) / (maxB - minB)) * chartW;
+      const getY = (s) => padT + chartH - ((s - minS) / (maxS - minS)) * chartH;
+
+      let svgHtml = '';
+
+      // Grid Lines
+      [0.0, 0.1, 0.2, 0.28, 0.4].forEach(level => {
+        const yPos = getY(level);
+        const isThresh = Math.abs(level - 0.28) < 0.01;
+        svgHtml += `
+          <line x1="${padL}" y1="${yPos}" x2="${w - padR}" y2="${yPos}" 
+                stroke="${isThresh ? 'var(--color-danger)' : 'var(--border-subtle)'}" 
+                stroke-width="${isThresh ? '1.5' : '1'}" 
+                stroke-dasharray="${isThresh ? '5 4' : '3 3'}" />
+          <text x="${padL - 10}" y="${yPos + 4}" font-size="10" font-family="var(--font-mono)" fill="${isThresh ? 'var(--color-danger)' : 'var(--text-muted)'}" text-anchor="end">
+            ${isThresh ? 'τ=0.28' : level.toFixed(1)}
+          </text>
+        `;
+      });
+
+      // Anomaly Window Shading (Batches 25 to 34)
+      const anomX1 = getX(24.5);
+      const anomX2 = getX(34.5);
+      const anomW = anomX2 - anomX1;
+      svgHtml += `
+        <rect x="${anomX1}" y="${padT}" width="${anomW}" height="${chartH}" fill="rgba(220, 38, 38, 0.12)" stroke="rgba(220, 38, 38, 0.4)" stroke-dasharray="3 3"/>
+        <text x="${anomX1 + anomW/2}" y="${padT + 16}" font-size="11" font-family="var(--font-serif)" font-weight="700" fill="var(--color-danger)" text-anchor="middle">
+          Injected Anomaly Window (Batches 25–34)
+        </text>
+      `;
+
+      // Up to current streaming batch: build path & points
+      const currentIdx = streamCurrentBatch - minB;
+      const visiblePts = STREAM_BATCHES.slice(0, currentIdx + 1);
+
+      if (visiblePts.length > 0) {
+        let pathD = '';
+        visiblePts.forEach((pt, i) => {
+          const px = getX(pt.b);
+          const py = getY(pt.pg);
+          pathD += (i === 0 ? `M ${px} ${py}` : ` L ${px} ${py}`);
+        });
+
+        // Glowing Blue Line
+        svgHtml += `<path d="${pathD}" fill="none" stroke="var(--brand-blue)" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+        // Points
+        visiblePts.forEach((pt) => {
+          const px = getX(pt.b);
+          const py = getY(pt.pg);
+          const isDrift = pt.b === 24;
+          const isAnom = pt.anom;
+
+          let ptFill = 'var(--brand-blue)';
+          if (isDrift) ptFill = '#06B6D4';
+          if (isAnom) ptFill = 'var(--color-danger)';
+
+          svgHtml += `<circle cx="${px}" cy="${py}" r="${isDrift || isAnom ? '4.5' : '3'}" fill="${ptFill}"/>`;
+
+          // Callout for Batch 24 NYE surge
+          if (pt.b === 24) {
+            svgHtml += `
+              <text x="${px - 4}" y="${py - 10}" font-size="10" font-family="var(--font-mono)" font-weight="700" fill="#06B6D4" text-anchor="end">
+                NYE Surge (0.295)
+              </text>
+            `;
+          }
+        });
+
+        // Glowing scanning head cursor at current batch
+        const headPt = visiblePts[visiblePts.length - 1];
+        const hx = getX(headPt.b);
+        const hy = getY(headPt.pg);
+
+        svgHtml += `
+          <circle cx="${hx}" cy="${hy}" r="7" fill="none" stroke="var(--brand-emerald-vibrant)" stroke-width="2">
+            <animate attributeName="r" values="6;12;6" dur="1.5s" repeatCount="indefinite"/>
+            <animate attributeName="opacity" values="1;0.2;1" dur="1.5s" repeatCount="indefinite"/>
+          </circle>
+          <circle cx="${hx}" cy="${hy}" r="4" fill="var(--brand-emerald-vibrant)"/>
+          <line x1="${hx}" y1="${padT}" x2="${hx}" y2="${h - padB}" stroke="var(--brand-emerald-vibrant)" stroke-width="1" stroke-dasharray="2 2" opacity="0.6"/>
+        `;
+      }
+
+      // X Axis Labels (Every 5 batches)
+      for (let b = minB; b <= maxB; b += 5) {
+        const bx = getX(b);
+        svgHtml += `
+          <line x1="${bx}" y1="${h - padB}" x2="${bx}" y2="${h - padB + 4}" stroke="var(--border-strong)" stroke-width="1"/>
+          <text x="${bx}" y="${h - padB + 16}" font-size="10" font-family="var(--font-mono)" fill="var(--text-muted)" text-anchor="middle">
+            #${b}
+          </text>
+        `;
+      }
+
+      svg.innerHTML = svgHtml;
+    }
+
+    // Theme Engine
+    function toggleTheme() {
+      const html = document.documentElement;
+      const current = html.getAttribute('data-theme') || 'light';
+      const target = current === 'light' ? 'dark' : 'light';
+      html.setAttribute('data-theme', target);
+
+      const icon = document.getElementById('theme-icon');
+      if (target === 'dark') {
+        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path>';
+      } else {
+        icon.innerHTML = '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path>';
+      }
+
+      renderLiveStreamingSVG();
+    }
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      updateDatasetNodeUI();
+      updateStreamHUD();
+      renderLiveStreamingSVG();
+    });
+  </script>
+</body>
+</html>
