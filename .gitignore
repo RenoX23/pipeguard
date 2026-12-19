@@ -11,3 +11,14 @@ logs/
 airflow.db
 .ipynb_checkpoints/
 dbt_pipeguard/target/
+
+# Local credentials and private dissertation materials
+.env.*
+!.env.example
+*.pem
+*.key
+/.aws/
+/.pipeguard-private/
+/research/publication/
+/research/ppt/*.pptx
+/research/ppt/report/*.docx
