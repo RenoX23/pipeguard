@@ -1,14 +1,40 @@
 # PipeGuard
 
-**Automated detection and quarantine of data-quality anomalies in cloud-native ETL pipelines**
+PipeGuard is a data-quality gate for batch ETL pipelines. It profiles a reference window, evaluates incoming batches for structural violations and statistical drift, and records a risk score and routing tier for each run.
 
-PipeGuard is an M.Tech Computer Science and Engineering dissertation project at CHRIST (Deemed to be University), Bangalore. It checks incoming batches before downstream transformation and records which signals contributed to each routing decision.
+## Features
 
-## Try the research demo
+- **Structural validation** checks for missing columns, unexpected null rates, and selected format violations.
+- **Anomaly and drift scoring** combines Isolation Forest, Population Stability Index (PSI), and ADWIN on numeric signals.
+- **Risk classification** assigns each batch a clean, review, or high-risk tier.
+- **Audit and monitoring** records run scores in PostgreSQL, exposes score history in Grafana, and materializes tier-specific score tables with dbt.
 
-Open [PipeGuard_Demo.html](research/ppt/PipeGuard_Demo.html) from a local checkout in your browser. The demo presents the pipeline, dataset selector, streaming timeline, and benchmark results using embedded research data.
+## Architecture
 
-To run the React source locally with Node.js and npm:
+```text
+CSV or Parquet → Airflow structural check → Airflow semantic check
+                                                    │
+                                                    ▼
+                                       PostgreSQL score history
+                                           │             │
+                                          dbt          Grafana
+```
+
+The Airflow DAG passes the structural score to the semantic task through XCom. The composite score weights structural validation and Isolation Forest at 0.35 each, PSI at 0.20, and ADWIN at 0.10. The checked-in operator uses the following routing policy.
+
+| Composite score | Tier |
+| --- | --- |
+| Below 0.40 | Clean |
+| 0.40 to below 0.70 | Review |
+| 0.70 and above | High risk |
+
+The dbt models materialize **run score records**. Moving raw batch rows into separate storage requires an additional routing step.
+
+## Quick start
+
+### Explore the browser demo
+
+Open the [PipeGuard demo](https://github.com/RenoX23/pipeguard/blob/feature/paper/research/ppt/PipeGuard_Demo.html) as a local HTML file to explore the pipeline and benchmark views. It uses embedded research data. To run the React source, check out `feature/paper` and run:
 
 ```bash
 cd research/ppt/pipeguard-demo
@@ -16,48 +42,41 @@ npm ci
 npm run dev
 ```
 
-Open the URL printed by Vite. A separate [Phase 1 simulation](research/simulation/index.html) and an [interactive Phase 2 proposal](research/phase2_pitch/index.html) are also included.
+### Start the local stack
 
-## How the prototype works
+Install Docker with the Compose plugin. Place the example input at `data/raw/nyc_taxi_jan2023.parquet` before running the NYC Taxi DAG. Raw datasets are excluded from Git.
 
-```text
-Raw batch and reference data
-    → Structural validation
-    → Isolation Forest, PSI, and ADWIN
-    → Composite score and risk tier
-    → PostgreSQL score history
-    → dbt clean, review, and high-risk score tables
+```bash
+docker compose -f infra/docker-compose.yml run --rm airflow-init
+docker compose -f infra/docker-compose.yml up -d postgres airflow-webserver airflow-scheduler grafana prometheus
 ```
 
-The structural stage infers column and null-rate expectations from reference data. The semantic stage combines that evidence with multivariate anomaly scores, population drift, and drift in a selected numeric series. The existing Airflow DAG demonstrates orchestration with NYC Taxi data. Grafana panels read the score history from PostgreSQL.
-
-The current dbt models materialize **score metadata by tier**. Routing the batch payload itself to clean output or quarantine is part of Phase 2. The current Airflow semantic task also needs its PSI detector call aligned with the detector's updated constructor before an end-to-end rerun.
-
-## Phase 2 deliverables
-
-The first deliverable is a **deployed dashboard that executes the real scoring workflow**, with a local build of the same app for the viva. Implementation will live under `deliverables/phase2/`. Vercel Hobby is the proposed deployment target, pending a build and runtime check with the Python dependencies.
-
-| Feature | Planned workflow |
+| Service | Local URL |
 | --- | --- |
-| Batch selection and uploads | Select a sample from NYC Taxi, Credit Card Fraud, Server Machine Dataset, or UCI Adult Census. Upload a reference CSV and a candidate CSV to evaluate new data. |
-| Live pipeline view | Follow ingestion, structural validation, detector scoring, and routing using events from the current run. |
-| Quarantine and explanation | Inspect the quarantined batch and the evidence behind the decision. Rerun a corrected batch while retaining the original run in the audit history. |
-| Airflow and dbt integration | Run the same engine from an Airflow DAG and pass accepted batch records into downstream dbt transformations. |
+| Airflow | http://localhost:8080 |
+| Grafana | http://localhost:3000 |
+| Prometheus | http://localhost:9090 |
 
-The wider Phase 2 proposal also covers a reusable Airflow provider and an MCP interface for quarantine diagnosis.
+Open Airflow to inspect the manually triggered `pipeguard_main` DAG. The Compose configuration is intended for local development. The current semantic task passes an obsolete `ks_alpha` argument to the PSI detector, which blocks completion of the example DAG until the call is aligned with the detector signature. The dbt project runs separately with a PostgreSQL profile named `dbt_pipeguard`.
 
-## Research and dissertation
+## Development
 
-The research compares PipeGuard with a configured Great Expectations baseline and includes batch experiments, labeled record-level evaluation, streaming replay, and ablation. Consult the relevant script and results file together. The evaluations use different thresholds, units of measurement, and detector configurations.
+Run the structural operator tests from the repository root with Python 3.12:
 
-The paper was presented at ADCIS 2026. Proceedings publication and indexing are pending.
+```bash
+python3 -m venv venv
+source venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pytest tests/ -q
+```
 
-| Path | Contents |
+| Path | Purpose |
 | --- | --- |
-| [dags/](dags/), [operators/](operators/), [detectors/](detectors/) | Airflow workflow, structural validation, and scoring components |
-| [infra/](infra/), [dbt_pipeguard/](dbt_pipeguard/), [monitoring/](monitoring/) | Docker Compose, database setup, dbt models, and monitoring |
-| [experiments/](experiments/) | Benchmarks, ablation scripts, streaming replay, and saved results |
-| [research/paper/](research/paper/) | Research figures and figure generator |
-| [research/ppt/](research/ppt/) | Review and conference source files, report builders, and React demo |
+| [dags/](dags/), [operators/](operators/), [detectors/](detectors/) | Orchestration, validation, and anomaly scoring |
+| [infra/](infra/), [dbt_pipeguard/](dbt_pipeguard/), [monitoring/](monitoring/) | Local services, score models, and dashboards |
+| [tests/](tests/) | Structural operator unit tests |
+| [experiments/](experiments/) | Benchmark scripts and recorded results |
 
-Run presentation generators from the repository root so their figure paths resolve. The CHRIST template-based builder requires a local copy of `research/ppt/Dessertation Presentation - First Review.pptx` and writes a separate preview deck. Raw datasets, publication paperwork, original Office files, credentials, and private working copies stay local.
+## Evaluation
+
+Research experiments cover NYC Taxi, Credit Card Fraud, Server Machine Dataset, and UCI Adult Census, including controlled anomaly injection, stream replay, and component ablation. The scripts and [saved results](experiments/results/) describe the unit of evaluation and detector settings for each run. The extended [research assets](https://github.com/RenoX23/pipeguard/tree/feature/paper/research) are available on `feature/paper`.
