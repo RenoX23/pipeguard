@@ -8,7 +8,8 @@ import matplotlib.patches as mpatches
 import numpy as np
 import os
 
-os.makedirs('paper/figures', exist_ok=True)
+FIGURES_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'figures')
+os.makedirs(FIGURES_DIR, exist_ok=True)
 plt.rcParams.update({
     'font.family': 'DejaVu Sans',
     'font.size': 10,
@@ -129,7 +130,7 @@ def draw_architecture():
               fontsize=8, framealpha=0.7)
 
     plt.tight_layout(pad=0.5)
-    plt.savefig('paper/figures/F1_architecture.png', dpi=200,
+    plt.savefig(os.path.join(FIGURES_DIR, 'F1_architecture.png'), dpi=200,
                 bbox_inches='tight', facecolor='#FAFAFA')
     print("F1 saved")
     plt.close()
@@ -217,7 +218,7 @@ def draw_results():
     ax2.legend(handles=[pg_patch, ge_patch], fontsize=9, loc='upper right')
 
     plt.tight_layout(pad=1.2)
-    plt.savefig('paper/figures/F2_results.png', dpi=200,
+    plt.savefig(os.path.join(FIGURES_DIR, 'F2_results.png'), dpi=200,
                 bbox_inches='tight')
     print("F2 saved")
     plt.close()
@@ -268,7 +269,7 @@ def draw_ablation():
             ha='center', fontsize=7.5, color='#2E7D32', fontweight='bold')
 
     plt.tight_layout()
-    plt.savefig('paper/figures/F3_ablation.png', dpi=200,
+    plt.savefig(os.path.join(FIGURES_DIR, 'F3_ablation.png'), dpi=200,
                 bbox_inches='tight')
     print("F3 saved")
     plt.close()
@@ -303,7 +304,7 @@ def draw_confusion_matrices():
         ax.set_title(title, fontsize=9)
 
     plt.tight_layout(pad=1.0)
-    plt.savefig('paper/figures/F5_confusion_matrices.png', dpi=200, bbox_inches='tight')
+    plt.savefig(os.path.join(FIGURES_DIR, 'F5_confusion_matrices.png'), dpi=200, bbox_inches='tight')
     print("F5 saved")
     plt.close()
 
