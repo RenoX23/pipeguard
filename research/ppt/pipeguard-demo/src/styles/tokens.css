@@ -1,0 +1,153 @@
+/* ─── PipeGuard Design System Tokens ─── */
+@import url('https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,400;0,500;1,400&family=Syne:wght@400;600;700;800&display=swap');
+
+:root {
+  /* Surfaces */
+  --bg:           #070b12;
+  --surface:      #0d1420;
+  --surface-2:    #111b2e;
+  --surface-3:    #162034;
+  --border:       rgba(99,179,237,0.10);
+  --border-bright:rgba(99,179,237,0.22);
+
+  /* Text */
+  --text-primary:   #e8f4fd;
+  --text-secondary: #8fb3cc;
+  --text-muted:     #4a6a80;
+
+  /* Brand accent — electric cyan-blue */
+  --accent:         #38bdf8;
+  --accent-dim:     rgba(56,189,248,0.15);
+  --accent-glow:    rgba(56,189,248,0.35);
+
+  /* Semantic */
+  --green:    #34d399;
+  --green-bg: rgba(52,211,153,0.10);
+  --amber:    #fbbf24;
+  --amber-bg: rgba(251,191,36,0.10);
+  --red:      #f87171;
+  --red-bg:   rgba(248,113,113,0.10);
+
+  /* Typography */
+  --font-display: 'Syne', sans-serif;
+  --font-mono:    'DM Mono', monospace;
+
+  /* Spacing */
+  --sp-1: 8px; --sp-2: 16px; --sp-3: 24px; --sp-4: 32px;
+  --sp-5: 40px; --sp-6: 48px; --sp-8: 64px;
+
+  /* Radii */
+  --r-sm: 6px; --r-md: 10px; --r-lg: 16px; --r-xl: 24px;
+}
+
+/* ─── Reset ─── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text-primary);
+  font-family: var(--font-display);
+  font-size: 15px;
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* ─── Scrollbar ─── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--surface-3); border-radius: 3px; }
+
+/* ─── Utility ─── */
+.mono { font-family: var(--font-mono); }
+.text-accent { color: var(--accent); }
+.text-green { color: var(--green); }
+.text-amber { color: var(--amber); }
+.text-red { color: var(--red); }
+.text-muted { color: var(--text-muted); }
+.text-secondary { color: var(--text-secondary); }
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  padding: var(--sp-3);
+  position: relative;
+  overflow: hidden;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+.card:hover { border-color: var(--border-bright); }
+
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-family: var(--font-mono);
+}
+.badge-green { background: var(--green-bg); color: var(--green); border: 1px solid rgba(52,211,153,0.25); }
+.badge-amber { background: var(--amber-bg); color: var(--amber); border: 1px solid rgba(251,191,36,0.25); }
+.badge-red   { background: var(--red-bg);   color: var(--red);   border: 1px solid rgba(248,113,113,0.25); }
+.badge-blue  { background: var(--accent-dim); color: var(--accent); border: 1px solid rgba(56,189,248,0.25); }
+
+/* ─── Section headings ─── */
+.section-label {
+  font-size: 11px; font-weight: 600;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--accent); font-family: var(--font-mono);
+  margin-bottom: var(--sp-1);
+}
+.section-title {
+  font-size: clamp(22px, 3vw, 32px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+/* ─── Animated score bar ─── */
+.score-bar-track {
+  background: var(--surface-3);
+  border-radius: 999px;
+  height: 8px;
+  overflow: hidden;
+}
+.score-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+}
+
+/* ─── Pulse dot ─── */
+@keyframes pulse-ring {
+  0%   { transform: scale(1); opacity: 0.7; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.pulse-dot {
+  position: relative; display: inline-block;
+  width: 10px; height: 10px;
+}
+.pulse-dot::before {
+  content: '';
+  position: absolute; inset: 0;
+  border-radius: 50%;
+  background: currentColor;
+  animation: pulse-ring 1.5s ease-out infinite;
+}
+.pulse-dot::after {
+  content: '';
+  position: absolute; inset: 1px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* ─── Flow arrow ─── */
+@keyframes flowArrow {
+  0%   { opacity: 0.3; transform: translateX(-4px); }
+  50%  { opacity: 1; transform: translateX(0); }
+  100% { opacity: 0.3; transform: translateX(-4px); }
+}
+
+.layout { position: relative; z-index: 1; }
